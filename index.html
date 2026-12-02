@@ -1294,10 +1294,16 @@
         <div class="panel">
           <div class="row" style="border:0;align-items:center;flex-wrap:wrap">
             <h2>Riwayat data</h2>
-            <div class="btns" style="margin:0"><button class="btn alt" id="btnReload">Muat riwayat dari
-                Firebase</button><button class="btn" id="btnCsv">Unduh CSV</button><button class="btn bad"
+            <div class="btns" style="margin:0"><button class="btn blue" id="btnFetch" type="button">Ambil
+                data</button><button class="btn alt" id="btnReload">Muat riwayat dari
+                Firebase</button><button class="btn" id="btnCsv">Unduh CSV</button><button class="btn alt"
                 id="btnClear">Hapus tampilan</button></div>
           </div>
+          <p class="hint" id="tbInfo" style="margin:0 0 8px">Tabel tidak terisi otomatis. Setiap kali tombol "Ambil
+            data" ditekan,
+            data yang sedang tampil di Monitoring dimasukkan ke tabel dan tersimpan permanen (tetap ada setelah halaman
+            dimuat ulang). Tekan "Hapus" di tiap baris untuk menghapus satu data (data di
+            Firebase ikut terhapus permanen).</p>
           <div class="scroll">
             <table>
               <thead>
@@ -1308,6 +1314,7 @@
                   <th>Kelembapan tanah</th>
                   <th>Status tanah</th>
                   <th>Pompa</th>
+                  <th>Aksi</th>
                 </tr>
               </thead>
               <tbody id="tb"></tbody>
@@ -1526,7 +1533,7 @@
     const DEF = { url: 'https://smart-farming-selada-default-rtdb.asia-southeast1.firebasedatabase.app/kelompok2.json', poll: 2000, cnn: '', fov: 35, mulai: '', panen: 45, lstm: '', demo: false, theme: 'dark', cam: '10.96.92.235', cp: 80, sp: 81, sPath: '/stream', tmin: 20, tmax: 28, hmin: 60, hmax: 80, smin: 60, smax: 80 };
     let S = { ...DEF }; try { S = { ...DEF, ...JSON.parse(localStorage.getItem('selada') || '{}') } } catch (e) { }
     (function () { const r = document.documentElement; S.theme === 'auto' ? r.removeAttribute('data-theme') : r.setAttribute('data-theme', S.theme) })();
-    let rows = [], seen = new Set(), alerts = [], lastState = '', unread = 0, timer = null, demoT = 26, demoS = 70, charts = {};
+    let rows = [], tblRows = [], seen = new Set(), alerts = [], lastState = '', unread = 0, timer = null, demoT = 26, demoS = 70, charts = {};
     const TITLES = { ringkasan: 'Monitoring', grafik: 'Grafik sensor', kamera: 'Kamera ESP32-CAM', pompa: 'CNN', prediksi: 'LSTM', history: 'History' };
 
     /* navigasi + hamburger */
@@ -1564,7 +1571,7 @@
       list.sort((a, b) => a[0] < b[0] ? -1 : 1); let n = 0;
       for (const [k, v] of list) {
         if (seen.has(k)) continue; seen.add(k);
-        addRow({ t: pushTime(k) || Date.now(), temp: +v.suhu, hum: +v.kelembapan_udara, soil: +v.kelembapan_tanah, status: v.status || '-' }); n++
+        addRow({ k: k.startsWith('single:') ? null : k, t: pushTime(k) || Date.now(), temp: +v.suhu, hum: +v.kelembapan_udara, soil: +v.kelembapan_tanah, status: v.status || '-' }); n++
       }
       return n
     }
@@ -1705,11 +1712,72 @@
       img.onerror = () => { $('lSub').textContent = 'File tidak bisa dibaca sebagai gambar.' }; img.src = URL.createObjectURL(f)
     };
 
-    function renderTable() {
-      renderHistory();
-      const tb = $('tb'); if (!rows.length) { tb.innerHTML = '<tr><td colspan="6" class="empty">Belum ada data. Data muncul otomatis saat ada data baru masuk ke Firebase.</td></tr>'; return }
-      tb.innerHTML = rows.slice(-100).reverse().map(r => `<tr><td>${new Date(r.t).toLocaleString('id-ID')}</td><td>${r.temp} °C</td><td>${r.hum} %</td><td>${r.soil} %</td><td>${r.status}</td><td><span class="badge ${r.pump ? 'warn' : 'ok'}">${r.pump ? 'ON' : 'OFF'}</span></td></tr>`).join('')
+    /* tabel "Riwayat data" di Monitoring: HANYA terisi saat tombol "Ambil data" ditekan (tidak otomatis) */
+    function renderRiwayat() {
+      const tb = $('tb');
+      if (!tblRows.length) { tb.innerHTML = '<tr><td colspan="7" class="empty">Belum ada data. Tekan tombol "Ambil data" untuk memuat dari Firebase.</td></tr>'; return }
+      tb.innerHTML = tblRows.slice(-100).reverse().map(r => `<tr><td>${new Date(r.t).toLocaleString('id-ID')}</td><td>${r.temp} °C</td><td>${r.hum} %</td><td>${r.soil} %</td><td>${r.status}</td><td><span class="badge ${r.pump ? 'warn' : 'ok'}">${r.pump ? 'ON' : 'OFF'}</span></td><td><button class="btn bad rdel" data-id="${esc(r.id)}" type="button" style="padding:4px 10px;font-size:.75rem">Hapus</button></td></tr>`).join('')
     }
+    function renderTable() { renderHistory(); renderRiwayat() }
+
+    /* tombol Ambil data: ambil data dari Firebase secara manual */
+    /* penyimpanan permanen tabel Riwayat data: browser (localStorage) + Firebase (riwayat_tersimpan) */
+    const SAVE_URL = S.url.replace(/[^\/?]+\.json/, 'riwayat_tersimpan.json');
+    function saveTbl() {
+      try { localStorage.setItem('seladaRiwayat', JSON.stringify(tblRows)) } catch (e) { }
+      if (S.demo) return;
+      const opt = tblRows.length ? { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(tblRows.map(r => [r.id, r]))) } : { method: 'DELETE' };
+      fetch(SAVE_URL, opt).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status) }).catch(e => toast('bad', 'Hanya tersimpan di browser', 'Gagal menyimpan ke Firebase: ' + e.message + ' (cek rules database).'))
+    }
+    async function loadTbl() {
+      try { const x = JSON.parse(localStorage.getItem('seladaRiwayat') || '[]'); if (Array.isArray(x)) tblRows = x } catch (e) { }
+      renderRiwayat(); if (S.demo) return;
+      try {
+        const r = await fetch(SAVE_URL); if (!r.ok) throw new Error('HTTP ' + r.status);
+        const o = await r.json();
+        if (o) {
+          const m = new Map(tblRows.map(x => [x.id, x])); Object.values(o).forEach(v => { if (v && v.id) m.set(v.id, v) });
+          tblRows = [...m.values()].sort((a, b) => a.t - b.t); try { localStorage.setItem('seladaRiwayat', JSON.stringify(tblRows)) } catch (e) { }
+          renderRiwayat()
+        } else if (tblRows.length) saveTbl()
+      } catch (e) { }
+    }
+    function ambilData() {
+      /* ambil data yang sedang tampil di Monitoring (kartu & grafik) lalu masukkan ke tabel */
+      const r = rows[rows.length - 1];
+      if (!r) { toast('bad', 'Belum ada data di Monitoring', 'Tunggu sampai data sensor muncul di kartu Monitoring, lalu tekan Ambil data.'); return }
+      const item = { ...r, id: r.k || 'm' + r.t };
+      if (tblRows.some(x => x.id === item.id)) { toast('bad', 'Belum ada data baru', 'Data yang sedang tampil di Monitoring sudah ada di tabel.'); return }
+      tblRows.push(item); renderRiwayat(); saveTbl();
+      $('tbInfo').textContent = 'Terakhir diambil pada ' + new Date().toLocaleTimeString('id-ID') + ' · total ' + tblRows.length + ' data di tabel (tersimpan permanen). Setiap klik "Ambil data" memasukkan data yang sedang tampil di Monitoring dan menyimpannya permanen.';
+      toast('ok', 'Data diambil & disimpan', '1 data dari Monitoring ditambahkan ke tabel dan disimpan permanen.')
+    }
+    $('btnFetch').onclick = ambilData;
+
+    /* hapus data dari tabel Riwayat data (dan dari Firebase) */
+    async function hapusRiwayat(ids, semua) {
+      const items = semua ? tblRows.slice() : tblRows.filter(r => ids.includes(r.id));
+      if (!semua && !items.length) return;
+      const msg = semua ? 'Hapus SEMUA data sensor di Firebase secara permanen?' : 'Hapus data ini dari Firebase secara permanen?';
+      if (!confirm(msg)) return;
+      const bs = [...$('tb').querySelectorAll('.rdel')]; bs.forEach(b => b.disabled = true);
+      try {
+        if (!S.demo) {
+          let r;
+          if (semua || items.some(x => x.single)) r = await fetch(S.url, { method: 'DELETE' });
+          else { const body = {}; items.forEach(x => body[x.k] = null); r = await fetch(S.url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) }
+          if (!r.ok) throw new Error('HTTP ' + r.status + ' (cek rules database)');
+        }
+        const ks = new Set(items.map(x => x.k).filter(Boolean)), ts = new Set(items.map(x => x.t));
+        if (semua) { rows = []; tblRows = []; seen = new Set(); if (!S.demo) { ready = false; baseline() } }
+        else { tblRows = tblRows.filter(x => !items.includes(x)); rows = rows.filter(x => !(x.k && ks.has(x.k)) && !(S.demo && ts.has(x.t))) }
+        saveTbl();
+        if (rows.length) refresh(); else { renderTable();['mSuhu', 'mHum', 'mSoil', 'all', 'dht', 'soil'].forEach(k => { charts[k].data.labels = []; charts[k].data.datasets.forEach(d => d.data = []); charts[k].update() }) }
+        renderRiwayat(); toast('ok', 'Data dihapus', items.length + ' data dihapus.')
+      } catch (e) { toast('bad', 'Gagal menghapus', e.message) }
+      finally { bs.forEach(b => b.disabled = false) }
+    }
+    $('tb').addEventListener('click', e => { const b = e.target.closest('.rdel'); if (b) hapusRiwayat([b.dataset.id], false) });
 
     /* kamera */
     const base = p => `http://${S.cam}:${p}`;
@@ -1722,7 +1790,25 @@
     function needCam() { if (!S.cam) { $('camMsg').textContent = 'IP kamera belum diatur. Isi kolom IP ESP32-CAM lalu tekan Connect.'; return false } return true }
     function startStream() { if (!needCam()) return; const u = sUrl(); $('cam').innerHTML = `<img alt="Live video" src="${u}${u.includes('?') ? '&' : '?'}${Date.now()}" onerror="this.parentNode.textContent='Stream tidak bisa dimuat. Periksa IP, port, path, dan jaringan.'">` }
     $('camOff').onclick = () => { $('cam').innerHTML = 'Stream dihentikan.' };
-    $('camShot').onclick = () => { if (needCam()) window.open(base(S.cp) + '/capture', '_blank') };
+    /* Ambil foto: ambil gambar dari ESP32-CAM lalu langsung diunduh sebagai file JPG */
+    $('camShot').onclick = async () => {
+      if (!needCam()) return;
+      const b = $('camShot'), u = base(S.cp) + '/capture'; b.disabled = true; b.textContent = 'Mengambil...';
+      const d = new Date(), p = n => String(n).padStart(2, '0');
+      const name = 'selada-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '.jpg';
+      try {
+        const r = await fetch(u + '?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status);
+        const blob = await r.blob(); if (!blob.size) throw new Error('gambar kosong');
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([blob], { type: 'image/jpeg' })); a.download = name;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        cmsg('Foto tersimpan: ' + name); toast('ok', 'Foto diunduh', name)
+      } catch (e) {
+        window.open(u, '_blank');
+        cmsg('Gagal mengunduh otomatis (' + e.message + '). Foto dibuka di tab baru: klik kanan lalu "Simpan gambar sebagai" untuk menyimpannya sebagai JPG.');
+        toast('bad', 'Gagal mengunduh otomatis', 'Periksa IP/port kamera dan jaringan. Foto dibuka di tab baru.')
+      }
+      finally { b.disabled = false; b.textContent = 'Ambil foto' }
+    };
 
     /* sambungkan ke IP / port / path kamera */
     function saveCfg(fn) { try { const o = JSON.parse(localStorage.getItem('selada') || '{}'); fn(o); localStorage.setItem('selada', JSON.stringify(o)); return true } catch (e) { return false } }
@@ -1917,9 +2003,13 @@
 
     /* riwayat */
     $('range').onchange = refresh; $('btnReload').onclick = loadAll;
-    $('btnClear').onclick = () => { rows = []; renderTable();['mSuhu', 'mHum', 'mSoil', 'all', 'dht', 'soil'].forEach(k => { charts[k].data.labels = []; charts[k].data.datasets.forEach(d => d.data = []); charts[k].update() }) };
+    function clearView() {
+      rows = []; tblRows = []; saveTbl(); $('tbInfo').textContent = 'Tabel tidak terisi otomatis. Setiap klik "Ambil data" memasukkan data yang sedang tampil di Monitoring dan menyimpannya permanen.'; renderTable();['mSuhu', 'mHum', 'mSoil', 'all', 'dht', 'soil'].forEach(k => { charts[k].data.labels = []; charts[k].data.datasets.forEach(d => d.data = []); charts[k].update() })
+    }
+    $('btnClear').onclick = () => { if (tblRows.length && !confirm('Hapus semua riwayat data yang tersimpan di tabel?')) return; clearView() };
     $('btnCsv').onclick = () => {
-      if (!rows.length) return; const csv = 'waktu,suhu,kelembapan_udara,kelembapan_tanah,status,pompa\n' + rows.map(r => [new Date(r.t).toISOString(), r.temp, r.hum, r.soil, r.status, r.pump ? 'ON' : 'OFF'].join(',')).join('\n');
+      if (!tblRows.length) { toast('bad', 'Tabel kosong', 'Tekan "Ambil data" dulu sebelum mengunduh CSV.'); return }
+      const csv = 'waktu,suhu,kelembapan_udara,kelembapan_tanah,status,pompa\n' + tblRows.map(r => [new Date(r.t).toISOString(), r.temp, r.hum, r.soil, r.status, r.pump ? 'ON' : 'OFF'].join(',')).join('\n');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'riwayat-selada.csv'; a.click()
     };
 
@@ -2050,10 +2140,10 @@
     };
     $('hDel').onclick = () => {
       if (!confirm('Hapus semua data pada tampilan ini?')) return;
-      $('btnClear').click()
+      clearView()
     };
 
-    setup(); cardInfo(); camInfo(); theme(); renderTable(); renderLstm(); restart(); baseline(); loadPin();
+    setup(); cardInfo(); camInfo(); theme(); loadTbl(); renderTable(); renderLstm(); restart(); baseline(); loadPin();
   </script>
 </body>
 
