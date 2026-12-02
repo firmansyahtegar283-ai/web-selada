@@ -1757,23 +1757,43 @@
     }
     $('btnFetch').onclick = () => ambilData(false);
 
-    /* mode otomatis: masukkan data Monitoring ke tabel tiap 10 menit (hanya jalan selama halaman terbuka) */
-    const AUTO_MS = 10 * 60 * 1000; let autoOn = false, autoNext = 0, autoTimer = null;
+    /* mode otomatis: masukkan data Monitoring ke tabel tiap 10 menit.
+       Jadwal memakai jam asli (disimpan di browser) sehingga tidak terambil sebelum 10 menit, dan tidak putus saat layar mati / tab di latar belakang. */
+    const AUTO_MS = 10 * 60 * 1000; let autoOn = false, autoNext = 0, autoTimer = null, autoBusy = false, wl = null;
     try { autoOn = localStorage.getItem('seladaAuto') === '1' } catch (e) { }
+    const saveNext = () => { try { localStorage.setItem('seladaAutoNext', String(autoNext)) } catch (e) { } };
+    async function lockScreen() {
+      if (!autoOn || wl || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+      try { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; autoUI() }); autoUI() } catch (e) { wl = null }
+    }
+    function unlockScreen() { if (wl) { try { wl.release() } catch (e) { } wl = null } }
     function autoUI() {
       const b = $('btnAuto'); b.textContent = 'Otomatis 10 menit: ' + (autoOn ? 'ON' : 'OFF'); b.className = 'btn ' + (autoOn ? '' : 'alt'); b.setAttribute('aria-pressed', autoOn);
       if (!autoOn) { $('autoInfo').textContent = 'Mode otomatis mati. Nyalakan agar data Monitoring masuk ke tabel tiap 10 menit.'; return }
       const sisa = Math.max(0, Math.round((autoNext - Date.now()) / 1000));
-      $('autoInfo').textContent = 'Mode otomatis ON · data berikutnya masuk pukul ' + new Date(autoNext).toLocaleTimeString('id-ID') + ' (' + Math.floor(sisa / 60) + ':' + String(sisa % 60).padStart(2, '0') + ' lagi). Halaman harus tetap terbuka.'
+      $('autoInfo').textContent = 'Mode otomatis ON · data berikutnya masuk pukul ' + new Date(autoNext).toLocaleTimeString('id-ID') + ' (' + Math.floor(sisa / 60) + ':' + String(sisa % 60).padStart(2, '0') + ' lagi). ' + (wl ? 'Layar dijaga tetap menyala. ' : '') + 'Halaman harus tetap terbuka; jika perangkat tidur, data masuk begitu halaman aktif lagi setelah jadwalnya lewat.'
     }
-    function autoTick() { if (Date.now() >= autoNext) { ambilData(true); autoNext = Date.now() + AUTO_MS } autoUI() }
+    async function autoTick() {
+      if (autoOn && !autoBusy && Date.now() >= autoNext) {
+        autoBusy = true;
+        try { await poll() } catch (e) { }                      /* ambil data segar dulu setelah layar mati / tab di latar belakang */
+        ambilData(true);
+        do { autoNext += AUTO_MS } while (autoNext <= Date.now());  /* jadwal tetap rapat 10 menit, slot yang terlewat dilompati */
+        saveNext(); autoBusy = false
+      }
+      autoUI()
+    }
     function autoStart(now) {
       clearInterval(autoTimer); autoOn = true; try { localStorage.setItem('seladaAuto', '1') } catch (e) { }
-      if (now) ambilData(true);
-      autoNext = Date.now() + AUTO_MS; autoTimer = setInterval(autoTick, 1000); autoUI()
+      if (now) { ambilData(true); autoNext = Date.now() + AUTO_MS }
+      else { const st = +(localStorage.getItem('seladaAutoNext') || 0); autoNext = st > 0 ? st : Date.now() + AUTO_MS }
+      saveNext(); autoTimer = setInterval(autoTick, 1000); lockScreen(); autoUI(); if (!now) autoTick()
     }
-    function autoStop() { clearInterval(autoTimer); autoOn = false; try { localStorage.setItem('seladaAuto', '0') } catch (e) { } autoUI() }
+    function autoStop() { clearInterval(autoTimer); autoOn = false; unlockScreen(); try { localStorage.setItem('seladaAuto', '0'); localStorage.removeItem('seladaAutoNext') } catch (e) { } autoUI() }
     $('btnAuto').onclick = () => { if (autoOn) { autoStop(); toast('ok', 'Mode otomatis OFF', 'Data tidak lagi masuk otomatis.') } else { autoStart(true); toast('ok', 'Mode otomatis ON', 'Data Monitoring akan masuk ke tabel tiap 10 menit.') } };
+    /* saat layar menyala / tab aktif lagi: jaga layar & cek apakah jadwal 10 menit sudah lewat */
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && autoOn) { lockScreen(); autoTick() } });
+    addEventListener('pageshow', () => { if (autoOn) autoTick() }); addEventListener('online', () => { if (autoOn) autoTick() });
     if (autoOn) autoStart(false); else autoUI();
 
     /* hapus data dari tabel Riwayat data (dan dari Firebase) */
