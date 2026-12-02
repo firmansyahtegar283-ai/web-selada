@@ -1299,16 +1299,16 @@
                 Firebase</button><button class="btn" id="btnCsv">Unduh CSV</button><button class="btn alt"
                 id="btnClear">Hapus tampilan</button></div>
           </div>
-          <p class="hint" id="tbInfo" style="margin:0 0 8px">Tabel tidak terisi otomatis. Setiap kali tombol "Ambil
-            data" ditekan,
-            data yang sedang tampil di Monitoring dimasukkan ke tabel dan tersimpan permanen (tetap ada setelah halaman
-            dimuat ulang). Tekan "Hapus" di tiap baris untuk menghapus satu data (data di
+          <p class="hint" id="tbInfo" style="margin:0 0 8px">Tabel tidak terisi otomatis. Setiap kali tombol "Ambil data" ditekan,
+            data yang sedang tampil di Monitoring dimasukkan ke tabel dan tersimpan permanen (tetap ada setelah halaman dimuat ulang). Tekan "Hapus" di tiap baris untuk menghapus satu data (data di
             Firebase ikut terhapus permanen).</p>
           <div class="scroll">
             <table>
               <thead>
                 <tr>
-                  <th>Waktu</th>
+                  <th>No</th>
+                  <th>Waktu data</th>
+                  <th>Waktu diambil</th>
                   <th>Suhu</th>
                   <th>Kelembapan udara</th>
                   <th>Kelembapan tanah</th>
@@ -1530,8 +1530,9 @@
   <script>
     const $ = id => document.getElementById(id), css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
     /* KONFIGURASI: ubah nilai di sini (url Firebase, ip kamera, url model CNN, fov = lebar bidang foto dalam cm (lebar area nyata yang tertangkap kamera saat memotret), mulai = tanggal hari pertama data (YYYY-MM-DD, kosong = otomatis dari data pertama), panen = hari panen, lstm = url model LSTM) */
-    const DEF = { url: 'https://smart-farming-selada-default-rtdb.asia-southeast1.firebasedatabase.app/kelompok2.json', poll: 2000, cnn: '', fov: 35, mulai: '', panen: 45, lstm: '', demo: false, theme: 'dark', cam: '10.96.92.235', cp: 80, sp: 81, sPath: '/stream', tmin: 20, tmax: 28, hmin: 60, hmax: 80, smin: 60, smax: 80 };
+    const DEF = { url: 'https://smart-farming-selada-default-rtdb.asia-southeast1.firebasedatabase.app/kelompok2.json', poll: 2000, cnn: '', fov: 35, mulai: '', panen: 45, lstm: '', demo: false, theme: 'dark', cam: '10.96.92.235', cp: 80, sp: 81, sPath: '/stream', tmin: 20, tmax: 28, hmin: 60, hmax: 80, smin: 65, smax: 78 };
     let S = { ...DEF }; try { S = { ...DEF, ...JSON.parse(localStorage.getItem('selada') || '{}') } } catch (e) { }
+    S.smin = DEF.smin; S.smax = DEF.smax; /* rentang kelembapan tanah selalu mengikuti KONFIGURASI, bukan nilai lama di browser */
     (function () { const r = document.documentElement; S.theme === 'auto' ? r.removeAttribute('data-theme') : r.setAttribute('data-theme', S.theme) })();
     let rows = [], tblRows = [], seen = new Set(), alerts = [], lastState = '', unread = 0, timer = null, demoT = 26, demoS = 70, charts = {};
     const TITLES = { ringkasan: 'Monitoring', grafik: 'Grafik sensor', kamera: 'Kamera ESP32-CAM', pompa: 'CNN', prediksi: 'LSTM', history: 'History' };
@@ -1715,8 +1716,8 @@
     /* tabel "Riwayat data" di Monitoring: HANYA terisi saat tombol "Ambil data" ditekan (tidak otomatis) */
     function renderRiwayat() {
       const tb = $('tb');
-      if (!tblRows.length) { tb.innerHTML = '<tr><td colspan="7" class="empty">Belum ada data. Tekan tombol "Ambil data" untuk memuat dari Firebase.</td></tr>'; return }
-      tb.innerHTML = tblRows.slice(-100).reverse().map(r => `<tr><td>${new Date(r.t).toLocaleString('id-ID')}</td><td>${r.temp} °C</td><td>${r.hum} %</td><td>${r.soil} %</td><td>${r.status}</td><td><span class="badge ${r.pump ? 'warn' : 'ok'}">${r.pump ? 'ON' : 'OFF'}</span></td><td><button class="btn bad rdel" data-id="${esc(r.id)}" type="button" style="padding:4px 10px;font-size:.75rem">Hapus</button></td></tr>`).join('')
+      if (!tblRows.length) { tb.innerHTML = '<tr><td colspan="9" class="empty">Belum ada data. Tekan tombol "Ambil data" untuk memuat dari Firebase.</td></tr>'; return }
+      tb.innerHTML = tblRows.map((r, i) => [r, i + 1]).slice(-100).reverse().map(([r, no]) => `<tr><td>${no}</td><td>${new Date(r.t).toLocaleString('id-ID')}</td><td>${r.ambil ? new Date(r.ambil).toLocaleString('id-ID') : '-'}</td><td>${r.temp} °C</td><td>${r.hum} %</td><td>${r.soil} %</td><td>${r.status}</td><td><span class="badge ${r.pump ? 'warn' : 'ok'}">${r.pump ? 'ON' : 'OFF'}</span></td><td><button class="btn bad rdel" data-id="${esc(r.id)}" type="button" style="padding:4px 10px;font-size:.75rem">Hapus</button></td></tr>`).join('')
     }
     function renderTable() { renderHistory(); renderRiwayat() }
 
@@ -1746,7 +1747,7 @@
       /* ambil data yang sedang tampil di Monitoring (kartu & grafik) lalu masukkan ke tabel */
       const r = rows[rows.length - 1];
       if (!r) { toast('bad', 'Belum ada data di Monitoring', 'Tunggu sampai data sensor muncul di kartu Monitoring, lalu tekan Ambil data.'); return }
-      const item = { ...r, id: r.k || 'm' + r.t };
+      const item = { ...r, id: r.k || 'm' + r.t, ambil: Date.now() };
       if (tblRows.some(x => x.id === item.id)) { toast('bad', 'Belum ada data baru', 'Data yang sedang tampil di Monitoring sudah ada di tabel.'); return }
       tblRows.push(item); renderRiwayat(); saveTbl();
       $('tbInfo').textContent = 'Terakhir diambil pada ' + new Date().toLocaleTimeString('id-ID') + ' · total ' + tblRows.length + ' data di tabel (tersimpan permanen). Setiap klik "Ambil data" memasukkan data yang sedang tampil di Monitoring dan menyimpannya permanen.';
@@ -2009,7 +2010,7 @@
     $('btnClear').onclick = () => { if (tblRows.length && !confirm('Hapus semua riwayat data yang tersimpan di tabel?')) return; clearView() };
     $('btnCsv').onclick = () => {
       if (!tblRows.length) { toast('bad', 'Tabel kosong', 'Tekan "Ambil data" dulu sebelum mengunduh CSV.'); return }
-      const csv = 'waktu,suhu,kelembapan_udara,kelembapan_tanah,status,pompa\n' + tblRows.map(r => [new Date(r.t).toISOString(), r.temp, r.hum, r.soil, r.status, r.pump ? 'ON' : 'OFF'].join(',')).join('\n');
+      const csv = 'waktu_data,waktu_diambil,suhu,kelembapan_udara,kelembapan_tanah,status,pompa\n' + tblRows.map(r => [new Date(r.t).toISOString(), r.ambil ? new Date(r.ambil).toISOString() : '', r.temp, r.hum, r.soil, r.status, r.pump ? 'ON' : 'OFF'].join(',')).join('\n');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'riwayat-selada.csv'; a.click()
     };
 
