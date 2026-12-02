@@ -1295,15 +1295,14 @@
           <div class="row" style="border:0;align-items:center;flex-wrap:wrap">
             <h2>Riwayat data</h2>
             <div class="btns" style="margin:0"><button class="btn blue" id="btnFetch" type="button">Ambil
-                data</button><button class="btn alt" id="btnReload">Muat riwayat dari
+                data</button><button class="btn alt" id="btnAuto" type="button" aria-pressed="false">Otomatis 10 menit: OFF</button><button class="btn alt" id="btnReload">Muat riwayat dari
                 Firebase</button><button class="btn" id="btnCsv">Unduh CSV</button><button class="btn alt"
                 id="btnClear">Hapus tampilan</button></div>
           </div>
-          <p class="hint" id="tbInfo" style="margin:0 0 8px">Tabel tidak terisi otomatis. Setiap kali tombol "Ambil
-            data" ditekan,
-            data yang sedang tampil di Monitoring dimasukkan ke tabel dan tersimpan permanen (tetap ada setelah halaman
-            dimuat ulang). Tekan "Hapus" di tiap baris untuk menghapus satu data (data di
+          <p class="hint" id="tbInfo" style="margin:0 0 8px">Tabel hanya terisi saat tombol "Ambil data" ditekan atau saat mode "Otomatis 10 menit" menyala. Setiap kali tombol "Ambil data" ditekan,
+            data yang sedang tampil di Monitoring dimasukkan ke tabel dan tersimpan permanen (tetap ada setelah halaman dimuat ulang). Tekan "Hapus" di tiap baris untuk menghapus satu data (data di
             Firebase ikut terhapus permanen).</p>
+          <p class="hint" id="autoInfo" style="margin:0 0 8px"></p>
           <div class="scroll">
             <table>
               <thead>
@@ -1745,17 +1744,37 @@
         } else if (tblRows.length) saveTbl()
       } catch (e) { }
     }
-    function ambilData() {
+    function ambilData(auto) {
+      auto = auto === true;
       /* ambil data yang sedang tampil di Monitoring (kartu & grafik) lalu masukkan ke tabel */
       const r = rows[rows.length - 1];
-      if (!r) { toast('bad', 'Belum ada data di Monitoring', 'Tunggu sampai data sensor muncul di kartu Monitoring, lalu tekan Ambil data.'); return }
+      if (!r) { if (auto) return; toast('bad', 'Belum ada data di Monitoring', 'Tunggu sampai data sensor muncul di kartu Monitoring, lalu tekan Ambil data.'); return }
       const item = { ...r, id: r.k || 'm' + r.t, ambil: Date.now() };
-      if (tblRows.some(x => x.id === item.id)) { toast('bad', 'Belum ada data baru', 'Data yang sedang tampil di Monitoring sudah ada di tabel.'); return }
+      if (tblRows.some(x => x.id === item.id)) { if (auto) return; toast('bad', 'Belum ada data baru', 'Data yang sedang tampil di Monitoring sudah ada di tabel.'); return }
       tblRows.push(item); renderRiwayat(); saveTbl();
-      $('tbInfo').textContent = 'Terakhir diambil pada ' + new Date().toLocaleTimeString('id-ID') + ' · total ' + tblRows.length + ' data di tabel (tersimpan permanen). Setiap klik "Ambil data" memasukkan data yang sedang tampil di Monitoring dan menyimpannya permanen.';
-      toast('ok', 'Data diambil & disimpan', '1 data dari Monitoring ditambahkan ke tabel dan disimpan permanen.')
+      $('tbInfo').textContent = 'Terakhir diambil ' + (auto ? '(otomatis) ' : '') + 'pada ' + new Date().toLocaleTimeString('id-ID') + ' · total ' + tblRows.length + ' data di tabel (tersimpan permanen). Setiap klik "Ambil data" memasukkan data yang sedang tampil di Monitoring dan menyimpannya permanen.';
+      toast('ok', auto ? 'Data otomatis masuk' : 'Data diambil & disimpan', '1 data dari Monitoring ditambahkan ke tabel dan disimpan permanen.')
     }
-    $('btnFetch').onclick = ambilData;
+    $('btnFetch').onclick = () => ambilData(false);
+
+    /* mode otomatis: masukkan data Monitoring ke tabel tiap 10 menit (hanya jalan selama halaman terbuka) */
+    const AUTO_MS = 10 * 60 * 1000; let autoOn = false, autoNext = 0, autoTimer = null;
+    try { autoOn = localStorage.getItem('seladaAuto') === '1' } catch (e) { }
+    function autoUI() {
+      const b = $('btnAuto'); b.textContent = 'Otomatis 10 menit: ' + (autoOn ? 'ON' : 'OFF'); b.className = 'btn ' + (autoOn ? '' : 'alt'); b.setAttribute('aria-pressed', autoOn);
+      if (!autoOn) { $('autoInfo').textContent = 'Mode otomatis mati. Nyalakan agar data Monitoring masuk ke tabel tiap 10 menit.'; return }
+      const sisa = Math.max(0, Math.round((autoNext - Date.now()) / 1000));
+      $('autoInfo').textContent = 'Mode otomatis ON · data berikutnya masuk pukul ' + new Date(autoNext).toLocaleTimeString('id-ID') + ' (' + Math.floor(sisa / 60) + ':' + String(sisa % 60).padStart(2, '0') + ' lagi). Halaman harus tetap terbuka.'
+    }
+    function autoTick() { if (Date.now() >= autoNext) { ambilData(true); autoNext = Date.now() + AUTO_MS } autoUI() }
+    function autoStart(now) {
+      clearInterval(autoTimer); autoOn = true; try { localStorage.setItem('seladaAuto', '1') } catch (e) { }
+      if (now) ambilData(true);
+      autoNext = Date.now() + AUTO_MS; autoTimer = setInterval(autoTick, 1000); autoUI()
+    }
+    function autoStop() { clearInterval(autoTimer); autoOn = false; try { localStorage.setItem('seladaAuto', '0') } catch (e) { } autoUI() }
+    $('btnAuto').onclick = () => { if (autoOn) { autoStop(); toast('ok', 'Mode otomatis OFF', 'Data tidak lagi masuk otomatis.') } else { autoStart(true); toast('ok', 'Mode otomatis ON', 'Data Monitoring akan masuk ke tabel tiap 10 menit.') } };
+    if (autoOn) autoStart(false); else autoUI();
 
     /* hapus data dari tabel Riwayat data (dan dari Firebase) */
     async function hapusRiwayat(ids, semua) {
@@ -2007,7 +2026,7 @@
     /* riwayat */
     $('range').onchange = refresh; $('btnReload').onclick = loadAll;
     function clearView() {
-      rows = []; tblRows = []; saveTbl(); $('tbInfo').textContent = 'Tabel tidak terisi otomatis. Setiap klik "Ambil data" memasukkan data yang sedang tampil di Monitoring dan menyimpannya permanen.'; renderTable();['mSuhu', 'mHum', 'mSoil', 'all', 'dht', 'soil'].forEach(k => { charts[k].data.labels = []; charts[k].data.datasets.forEach(d => d.data = []); charts[k].update() })
+      rows = []; tblRows = []; saveTbl(); $('tbInfo').textContent = 'Tabel hanya terisi saat "Ambil data" ditekan atau mode otomatis menyala. Setiap klik "Ambil data" memasukkan data yang sedang tampil di Monitoring dan menyimpannya permanen.'; renderTable();['mSuhu', 'mHum', 'mSoil', 'all', 'dht', 'soil'].forEach(k => { charts[k].data.labels = []; charts[k].data.datasets.forEach(d => d.data = []); charts[k].update() })
     }
     $('btnClear').onclick = () => { if (tblRows.length && !confirm('Hapus semua riwayat data yang tersimpan di tabel?')) return; clearView() };
     $('btnCsv').onclick = () => {
