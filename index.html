@@ -1687,7 +1687,7 @@
             <div class="btns"><button class="btn bad" id="cnnDel" type="button" hidden>🗑 Hapus Gambar</button><button
                 class="btn alt" id="cnnRemote" type="button">Kirim foto ke model CNN</button></div>
             <label class="hint" for="cDay" style="display:block;margin:10px 0 4px">Foto diambil pada hari ke-</label>
-            <input id="cDay" type="number" min="1" step="1" style="width:90px">
+            <div class="dayctl" style="margin:0"><button class="btn alt" id="cDayMin" type="button" aria-label="Hari sebelumnya">−</button><input id="cDay" type="number" min="1" step="1" style="width:90px"><button class="btn alt" id="cDayPlus" type="button" aria-label="Hari berikutnya">+</button></div>
             <p class="hint" style="margin-top:10px" id="cnnDayInfo">-</p>
             <p class="hint" style="margin:0 0 10px">Terisi otomatis dari tanggal file foto, bisa kamu ubah manual. Upload Folder: semua foto JPG/PNG di folder diproses sekaligus, tiap foto masuk ke harinya sendiri (dari tanggal file), prediksi LSTM dihitung per hari. Di HP (tidak bisa pilih folder): ZIP-kan folder fotonya, lalu pilih file .zip lewat tombol Upload Folder / Upload ZIP.</p>
             <p class="hint" style="margin-top:10px" id="cnnMsg">Tanpa model, lebar daun diukur dari hasil segmentasi
@@ -1704,7 +1704,9 @@
                 <div class="hint" style="margin:0">Lebar daun terukur</div>
                 <div class="cbig" id="cnnW">-</div>
                 <div class="hint" id="cnnPx" style="margin:0 0 10px">-</div>
+                <div id="cnnMix"></div>
                 <div id="cnnBars"></div>
+                <div class="hint" id="calInfo" style="margin:10px 0 0"></div>
                 <p class="hint" id="cnnLink" style="margin:10px 0 0"></p>
               </div>
             </div>
@@ -1814,7 +1816,7 @@
   <script>
     const $ = id => document.getElementById(id), css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
     /* KONFIGURASI: ubah nilai di sini (url Firebase, ip kamera, url model CNN, fov = lebar bidang foto dalam cm (lebar area nyata yang tertangkap kamera saat memotret), mulai = tanggal hari pertama data (YYYY-MM-DD, kosong = otomatis dari data pertama), panen = hari panen, lstm = url model LSTM) */
-    const DEF = { url: 'https://smart-farming-selada-default-rtdb.asia-southeast1.firebasedatabase.app/kelompok2.json', poll: 2000, cnn: '', fov: 35, mulai: '', panen: 45, lstm: '', demo: false, theme: 'dark', cam: '10.96.92.235', cp: 80, sp: 81, sPath: '/stream', tmin: 20, tmax: 28, hmin: 60, hmax: 80, smin: 65, smax: 78 };
+    const DEF = { url: 'https://smart-farming-selada-default-rtdb.asia-southeast1.firebasedatabase.app/kelompok2.json', poll: 2000, cnn: '', fov: 10, mulai: '', panen: 38, lstm: '', demo: false, theme: 'dark', cam: '10.96.92.235', cp: 80, sp: 81, sPath: '/stream', tmin: 20, tmax: 28, hmin: 60, hmax: 80, smin: 65, smax: 78 };
     let S = { ...DEF }; try { S = { ...DEF, ...JSON.parse(localStorage.getItem('selada') || '{}') } } catch (e) { }
     S.smin = DEF.smin; S.smax = DEF.smax; /* rentang kelembapan tanah selalu mengikuti KONFIGURASI, bukan nilai lama di browser */
     (function () { const r = document.documentElement; S.theme === 'auto' ? r.removeAttribute('data-theme') : r.setAttribute('data-theme', S.theme) })();
@@ -1908,7 +1910,7 @@
       charts.all = new Chart($('cAll'), { type: 'line', data: { labels: [], datasets: [ds('Suhu (°C)', [], T, 1), ds('Kelembapan udara (%)', [], H, 1), ds('Kelembapan tanah (%)', [], So, 1)] }, options: o });
       charts.dht = new Chart($('cDht'), { type: 'line', data: { labels: [], datasets: [ds('Suhu (°C)', [], T), ds('Udara (%)', [], H)] }, options: o });
       charts.soil = new Chart($('cSoil'), { type: 'line', data: { labels: [], datasets: [ds('Tanah (%)', [], So, 1), { label: 'Batas pompa ON', data: [], borderColor: css('--bad'), borderDash: [6, 5], pointRadius: 0 }] }, options: o });
-      charts.cnn = new Chart($('cCnn'), { type: 'bar', data: { labels: CLS.map(c => c.n), datasets: [{ label: 'Peluang (%)', data: [0, 0, 0], backgroundColor: CLS.map(c => c.col), borderRadius: 6 }] }, options: { ...o, plugins: { legend: { display: false } }, scales: { y: { min: 0, max: 100, ticks: { callback: v => v + '%' } } } } });
+      charts.cnn = new Chart($('cCnn'), { type: 'bar', data: { labels: ['Tumbuh', 'Mendekati', 'Siap Panen'], datasets: [{ label: 'Peluang (%)', data: [0, 0, 0], backgroundColor: CLS.map(c => c.col), borderRadius: 6 }] }, options: { ...o, plugins: { legend: { display: false } }, scales: { x: { ticks: { maxRotation: 0, minRotation: 0, autoSkip: false, font: { size: 10 } } }, y: { min: 0, max: 100, ticks: { callback: v => v + '%' } } } } });
     }
 
     function refresh() {
@@ -1981,7 +1983,7 @@
     function restoreCnn() {
       const ds = Object.keys(lHist).filter(d => lHist[d] && lHist[d].m != null).map(Number).sort((a, b) => a - b); if (!ds.length) return;
       const d = ds[ds.length - 1], e = lHist[d]; if (!isFinite(e.w) || e.w == null) return;
-      try { cnnShow(e.w, null, e.src || 'Tersimpan', null, true); $('cDay').value = d; $('cnnMsg').textContent = 'Hasil CNN terakhir yang tersimpan (hari ke-' + d + ').' } catch (x) { }
+      try { cnnShow(e.w, null, e.src || 'Tersimpan', null, true, d); if (!$('cDay').value) cdSet(d); $('cnnMsg').textContent = 'Hasil CNN terakhir yang tersimpan (hari ke-' + d + ').' } catch (x) { }
     }
     const hscore = r => 100 - Math.min(30, miss(r.temp, S.tmin, S.tmax) * 6) - Math.min(30, miss(r.hum, S.hmin, S.hmax) * 1.5) - Math.min(30, miss(r.soil, S.smin, S.smax) * 1.5);
     function dayStr(t) { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') }
@@ -1996,8 +1998,8 @@
     function snapImg() {
       try { const o = $('cOrig'); if (!o || !o.width) return null; const sc = Math.min(1, 360 / o.width), c = document.createElement('canvas'); c.width = Math.round(o.width * sc); c.height = Math.round(o.height * sc); c.getContext('2d').drawImage(o, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .75) } catch (e) { return null }
     }
-    function setCnnMat(m, w, src) {
-      const d = cnnDayOverride != null ? cnnDayOverride : vd(), e = { m: Math.min(100, Math.max(0, m)), w: isFinite(w) ? w : null, src, t: Date.now() };
+    function setCnnMat(m, w, src, fr) {
+      const d = cnnDayOverride != null ? cnnDayOverride : vd(), e = { m: Math.min(100, Math.max(0, m)), w: isFinite(w) ? w : null, src, t: Date.now(), fr: fr || null };
       /* hasil CNN + foto disimpan ke hari yang sedang dilihat, lalu prediksi LSTM 4 hari ke depan dihitung dari hari itu */
       lHist[d] = { ...e, img: snapImg() };
       if (d === curDay()) { cnnMat = e; try { localStorage.setItem('seladaCnnMat', JSON.stringify(cnnMat)) } catch (x) { } }
@@ -2006,7 +2008,7 @@
       $('goPred').onclick = () => $('lPanel').scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
     function clearCnnMat() {
-      const d = lastSingleDay != null ? lastSingleDay : vd(); lastSingleDay = null; delete lHist[d]; saveHist();
+      const d = lastSingleDay != null ? lastSingleDay : vd(); setLast(null); delete lHist[d]; saveHist();
       if (d === curDay()) { cnnMat = null; try { localStorage.removeItem('seladaCnnMat') } catch (e) { } }
       lstmRemote = null; $('cnnLink').textContent = ''; renderLstm()
     }
@@ -2276,7 +2278,7 @@
       { k: 'lubang', n: 'Lubang daun (hama)', d: 'Indikasi serangan hama pemakan daun seperti ulat atau siput.', t: 'Periksa bagian bawah daun, buang hama manual, pertimbangkan jaring pelindung.' }
     ];
     const sev = p => p < 5 ? null : p < 25 ? 'Ringan' : p < 50 ? 'Sedang' : 'Berat';
-    const LEAF_MIN = 0.08;
+    const LEAF_MIN = 0.04;   /* bibit kecil hanya mengisi sedikit area foto */
     function rgb2hsv(r, g, b) {
       r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0;
       if (d) { if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h *= 60; if (h < 0) h += 360 }
@@ -2296,20 +2298,26 @@
       if (t > 1e-12) return e.map(v => v / t * 100);
       const m = CLS.reduce((bi, k, i) => Math.abs(w - k.c) < Math.abs(w - CLS[bi].c) ? i : bi, 0); return CLS.map((k, i) => i === m ? 100 : 0)
     }
-    function cnnShow(w, pr, src, px, noSave) {
-      pr = pr || cnnScore(w); const m = pr.indexOf(Math.max(...pr)), ok = isFinite(w);
+    function cnnShow(w, pr, src, px, noSave, dayArg) {
+      const ok = isFinite(w), day = dayArg != null ? dayArg : (cnnDayOverride != null ? cnnDayOverride : vd());
+      /* tingkat kematangan = 70% ukuran daun (CNN) + 30% umur tanaman (hari ke-N dari siklus), supaya bibit kecil tidak salah dibaca "mendekati panen" */
+      let mix = null;
+      if (!pr && ok) { const ms = Math.min(100, w / CLS[2].c * 100), ma = Math.min(100, day / S.panen * 100); mix = { ms, ma, day, m: Math.min(100, .7 * ms + .3 * ma) }; pr = cnnScore(mix.m / 100 * CLS[2].c) }
+      pr = pr || cnnScore(w); lastPr = pr; const m = pr.indexOf(Math.max(...pr));
       charts.cnn.data.datasets[0].data = pr.map(v => +v.toFixed(1)); charts.cnn.data.datasets[0].backgroundColor = CLS.map((k, i) => i === m ? k.col : k.col + '55'); charts.cnn.update();
       const bd = $('cnnBadge'); bd.hidden = false; bd.className = 'badge ok'; bd.textContent = CLS[m].n + ' (' + pr[m].toFixed(1) + '%)';
       $('cnnW').textContent = ok ? w.toFixed(2) + ' cm' : '-';
-      $('cnnPx').textContent = px != null && ok ? px.toFixed(0) + '% lebar foto × ' + S.fov + ' cm = ' + w.toFixed(2) + ' cm' : 'Sumber: ' + src;
+      $('cnnPx').textContent = px != null && ok ? px.toFixed(0) + '% lebar foto × ' + (w / (px / 100)).toFixed(1) + ' cm = ' + w.toFixed(2) + ' cm (estimasi)' : 'Sumber: ' + src;
       $('cnnBars').innerHTML = CLS.map((k, i) => `<div><div class="row" style="border:0;padding:6px 0 4px"><span>${k.n}</span><b>${pr[i].toFixed(1)}%</b></div><div class="prog"><i style="width:${pr[i]}%;background:${k.col}"></i></div></div>`).join('');
+      $('cnnMix').innerHTML = mix ? `<div class="hint" style="margin:0">Tingkat kematangan</div><div class="cbig" style="color:${CLS[m].col}">${mix.m.toFixed(1)}%</div><div class="prog"><i style="width:${mix.m}%;background:${CLS[m].col}"></i></div><div class="hint" style="margin:6px 0 10px">Ukuran daun ${mix.ms.toFixed(1)}% × 70% + umur tanaman hari ke-${mix.day} (${mix.ma.toFixed(1)}%) × 30%</div>` : '';
+      $('calInfo').textContent = ok && px ? 'Skala otomatis: lebar bidang foto ≈ ' + (w / (px / 100)).toFixed(1) + ' cm · ' + (lastScaleN ? 'dipelajari dari ' + lastScaleN + ' foto hari lain' : 'nilai awal, makin akurat setelah ada foto dari beberapa hari') : '';
       /* hubungkan otomatis ke prediksi LSTM */
       if (noSave) return;
-      setCnnMat(ok ? w / CLS[2].c * 100 : pr.reduce((a, v, i) => a + v / 100 * [33.3, 66.7, 100][i], 0), ok ? w : NaN, src)
+      setCnnMat(mix ? mix.m : ok ? w / CLS[2].c * 100 : pr.reduce((a, v, i) => a + v / 100 * [33.3, 66.7, 100][i], 0), ok ? w : NaN, src, ok && px ? px / 100 : null)
     }
     let cnnFile = null;
     function cnnReset(msg) {
-      charts.cnn.data.datasets[0].data = [0, 0, 0]; charts.cnn.update(); $('cnnBadge').hidden = true; $('cnnW').textContent = '-'; $('cnnPx').textContent = '-'; $('cnnBars').innerHTML = '';
+      charts.cnn.data.datasets[0].data = [0, 0, 0]; charts.cnn.update(); $('cnnBadge').hidden = true; $('cnnW').textContent = '-'; $('cnnPx').textContent = '-'; $('cnnBars').innerHTML = ''; $('cnnMix').innerHTML = '';
       $('cnnMsg').textContent = msg; $('cnnLink').textContent = ''
     }
     function toast(type, title, msg) {
@@ -2321,7 +2329,26 @@
     function note(type, title, msg) { const n = $('cnnNote'); n.hidden = false; n.className = 'note ' + type; n.innerHTML = '<b></b><span></span>'; n.querySelector('b').textContent = (type === 'ok' ? '✅ ' : '⚠️ ') + title; n.querySelector('span').textContent = msg; toast(type, title, msg) }
 
     /* analisis foto: hanya area selada yang dihitung (latar = piksel non-hijau yang tersambung ke tepi foto) */
-    function analyzeImage(img) {
+    let lastFr = 0, lastPr = null, lastScaleN = 0;
+    /* ===== SKALA OTOMATIS (tanpa kalibrasi manual) =====
+       Kamera dipasang tetap, jadi 1 piksel selalu = ukuran nyata yang sama. Dari foto selada tidak bisa diketahui cm secara langsung,
+       maka skala (lebar bidang foto, cm) dipelajari otomatis dari semua foto tersimpan: tiap foto hari ke-N dibandingkan dengan lebar
+       tanaman yang wajar pada umur itu (kurva pertumbuhan selada, bentuk S), lalu diambil nilai tengah (median). Makin banyak foto
+       dari hari berbeda, makin akurat. Foto pertama memakai nilai awal S.fov. */
+    const expW = d => { const P = S.panen, sg = x => 1 / (1 + Math.exp(-.22 * (x - .55 * P))); return CLS[2].c * (sg(d) - sg(0)) / (sg(P) - sg(0)) };
+    function scaleFor(day) {
+      const v = []; Object.keys(lHist).forEach(k => { const e = lHist[k]; if (e && e.fr > 0 && +k >= 3 && +k !== day) v.push(expW(+k) / e.fr) });
+      if (!v.length) return { v: S.fov, n: 0 }; v.sort((a, b) => a - b); return { v: Math.min(80, Math.max(3, v[v.length >> 1])), n: v.length }
+    }
+    function rescaleAll() {
+      Object.keys(lHist).forEach(k => {
+        const e = lHist[k]; if (!e || !(e.fr > 0)) return; const w = e.fr * scaleFor(+k).v, ms = Math.min(100, w / CLS[2].c * 100), ma = Math.min(100, +k / S.panen * 100);
+        e.w = +w.toFixed(2); e.m = Math.min(100, .7 * ms + .3 * ma); delete e.preds
+      });
+      const c = lHist[curDay()]; if (c && c.m != null) { cnnMat = { m: c.m, w: c.w, src: c.src, t: c.t }; try { localStorage.setItem('seladaCnnMat', JSON.stringify(cnnMat)) } catch (x) { } }
+      saveHist(); lstmRemote = null; renderLstm()
+    }
+    function analyzeImage(img, day) {
       const sc = Math.min(1, 480 / img.width), w = Math.round(img.width * sc), h = Math.round(img.height * sc), n = w * h;
       const o = $('cOrig'); o.width = w; o.height = h; const ox = o.getContext('2d', { willReadFrequently: true }); ox.drawImage(img, 0, 0, w, h);
       const cv = $('cPrev'); cv.width = w; cv.height = h; const x = cv.getContext('2d');
@@ -2348,49 +2375,84 @@
 
       const ratio = (cnt[0] + cnt[1]) / n;
       if (ratio < LEAF_MIN || leaf < 1) return { ok: false, ratio };
-      /* lebar = satu tanaman terbesar (komponen daun hijau/kuning terbesar), bukan seluruh sebaran daun di foto */
-      const lab = new Uint8Array(n); let best = null;
-      for (let s0 = 0; s0 < n; s0++) {
-        if (lab[s0] || bg[s0] || cls[s0] > 1) continue;
-        let size = 0, mn = w, mx = 0; sp = 0; st[sp++] = s0; lab[s0] = 1;
-        while (sp) {
-          const p = st[--sp], px0 = p % w, py0 = (p - px0) / w; size++; if (px0 < mn) mn = px0; if (px0 > mx) mx = px0;
-          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-            const nx = px0 + dx, ny = py0 + dy; if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-            const u = ny * w + nx; if (!lab[u] && !bg[u] && cls[u] < 2) { lab[u] = 1; st[sp++] = u }
+      /* lebar = SATU tanaman terbesar. Mask daun dikikis (erosi) dulu supaya bibit yang berdekatan, batang tipis, kabel dan bayangan
+         tidak menyatu menjadi satu "daun raksasa" (penyebab lebar daun bibit terbaca terlalu besar). */
+      const m0 = new Uint8Array(n); for (let p = 0; p < n; p++) m0[p] = (!bg[p] && cls[p] < 2) ? 1 : 0;
+      const ER = Math.max(2, Math.round(w / 100));
+      const erode = m => { const r = new Uint8Array(n); for (let y = 1; y < h - 1; y++)for (let xx = 1; xx < w - 1; xx++) { const p = y * w + xx; if (m[p] && m[p - 1] && m[p + 1] && m[p - w] && m[p + w] && m[p - w - 1] && m[p - w + 1] && m[p + w - 1] && m[p + w + 1]) r[p] = 1 } return r };
+      const findBest = mask => {
+        const lab = new Uint8Array(n); let bst = null;
+        for (let s0 = 0; s0 < n; s0++) {
+          if (lab[s0] || !mask[s0]) continue;
+          let size = 0, mn = w, mx = 0; sp = 0; st[sp++] = s0; lab[s0] = 1;
+          while (sp) {
+            const p = st[--sp], px0 = p % w, py0 = (p - px0) / w; size++; if (px0 < mn) mn = px0; if (px0 > mx) mx = px0;
+            for (let dy = -1; dy <= 1; dy++)for (let dx = -1; dx <= 1; dx++) {
+              const nx = px0 + dx, ny = py0 + dy; if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+              const u = ny * w + nx; if (!lab[u] && mask[u]) { lab[u] = 1; st[sp++] = u }
+            }
           }
+          if (!bst || size > bst.size) bst = { size, mn, mx }
         }
-        if (!best || size > best.size) best = { size, mn, mx }
-      }
-      const fr = best ? (best.mx - best.mn + 1) / w : 0;
-      return { ok: true, ratio, px: fr * 100, cm: fr * S.fov, pct: { kuning: cnt[1] / leaf * 100, nekrosis: cnt[2] / leaf * 100, bercak: cnt[3] / leaf * 100, lubang: cnt[4] / leaf * 100 } }
+        return bst
+      };
+      let me = m0; for (let k = 0; k < ER; k++) me = erode(me);
+      let best = findBest(me), pad = ER;
+      if (!best || best.size < n * 0.0015) { best = findBest(m0); pad = 0 }   /* tanaman sangat kecil: pakai mask asli */
+      let fr = 0;
+      if (best) { best.mn = Math.max(0, best.mn - pad); best.mx = Math.min(w - 1, best.mx + pad); fr = (best.mx - best.mn + 1) / w;
+        x.save(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.setLineDash([6, 4]); x.beginPath(); x.moveTo(best.mn + 1, 0); x.lineTo(best.mn + 1, h); x.moveTo(best.mx, 0); x.lineTo(best.mx, h); x.stroke(); x.restore() }
+      lastFr = fr;
+      const sc0 = scaleFor(day != null ? day : (cnnDayOverride != null ? cnnDayOverride : vd())); lastScaleN = sc0.n;
+      return { ok: true, ratio, px: fr * 100, cm: fr * sc0.v, pct: { kuning: cnt[1] / leaf * 100, nekrosis: cnt[2] / leaf * 100, bercak: cnt[3] / leaf * 100, lubang: cnt[4] / leaf * 100 } }
     }
     const fileDay = f => Math.min(curDay(), Math.max(1, dayOf(f.lastModified) || vd()));
+    /* hari foto: bisa diganti-ganti (ketik, tombol − / +) dan tetap tersimpan setelah refresh */
+    const cdSet = v => { $('cDay').value = v; try { localStorage.setItem('seladaCDay', String(v)) } catch (e) { } };
+    const setLast = d => { lastSingleDay = d; try { d == null ? localStorage.removeItem('seladaCLast') : localStorage.setItem('seladaCLast', String(d)) } catch (e) { } };
+    try { const v = localStorage.getItem('seladaCDay'); if (v) $('cDay').value = v; const l = +localStorage.getItem('seladaCLast'); if (l) lastSingleDay = l } catch (e) { }
     const pickDay = () => Math.min(curDay(), Math.max(1, Math.round(+$('cDay').value) || vd()));
     function runSingle(f, quiet) {
-      const day = pickDay(); $('cDay').value = day; const img = new Image();
+      const day = pickDay(); cdSet(day); const img = new Image();
       img.onload = () => {
-        const r = analyzeImage(img); URL.revokeObjectURL(img.src); $('cnnImgs').hidden = false; $('cnnLeg').hidden = false; const pc = (r.ratio * 100).toFixed(1);
+        const r = analyzeImage(img, day); URL.revokeObjectURL(img.src); $('cnnImgs').hidden = false; $('cnnLeg').hidden = false; const pc = (r.ratio * 100).toFixed(1);
         if (!r.ok) {
           cnnReset('Foto tidak diproses karena bukan selada.');
           if (!quiet) addCnnHist({ file: f.name, w: '-', fase: '-', p: '-', dis: 'Bukan selada', src: 'Segmentasi foto' });
           note('bad', 'Foto bukan selada', 'Area daun hijau hanya ' + pc + '% dari foto (minimal ' + LEAF_MIN * 100 + '%). Unggah foto daun selada yang jelas.'); return
         }
         if (lastSingleDay != null && lastSingleDay !== day) { delete lHist[lastSingleDay]; if (lastSingleDay === curDay()) { cnnMat = null; try { localStorage.removeItem('seladaCnnMat') } catch (x) { } } }
-        cnnDayOverride = day; try { cnnShow(r.cm, null, 'Segmentasi foto', r.px) } finally { cnnDayOverride = null } lastSingleDay = day;
+        cnnDayOverride = day; try { cnnShow(r.cm, null, 'Segmentasi foto', r.px) } finally { cnnDayOverride = null } setLast(day);
         viewDay = day >= curDay() ? null : day; renderLstm();
-        $('cnnMsg').textContent = 'Lebar daun = persentase lebar foto yang terisi selada × ' + S.fov + ' cm (lebar bidang foto). Ubah nilai fov pada KONFIGURASI di kode sesuai jarak dan lebar bidang foto kameramu.';
+        $('cnnMsg').textContent = 'Lebar daun = persentase lebar foto yang terisi satu tanaman terbesar × skala otomatis (lebar bidang foto). Skala dipelajari otomatis dari foto-foto tersimpan, jadi angka cm adalah estimasi dan makin akurat setelah ada foto dari beberapa hari.';
         note('ok', 'Selada terdeteksi', 'Lebar daun sekitar ' + r.cm.toFixed(1) + ' cm, fase ' + $('cnnBadge').textContent + '. Disimpan untuk hari ke-' + day + '.');
-        const pr = cnnScore(r.cm), m = pr.indexOf(Math.max(...pr));
+        const pr = lastPr || cnnScore(r.cm), m = pr.indexOf(Math.max(...pr));
         if (!quiet) addCnnHist({ file: f.name, w: r.cm.toFixed(2), fase: CLS[m].n, p: pr[m].toFixed(1), dis: topDis(r.pct), src: 'Segmentasi foto' })
       };
       img.onerror = () => cnnReset('File tidak bisa dibaca sebagai gambar.'); img.src = URL.createObjectURL(f)
     }
     $('cFile').onchange = e => {
       const f = e.target.files[0]; if (!f) return; cnnFile = f; $('cnnDel').hidden = false; $('cnnNote').hidden = true;
-      $('cDay').value = fileDay(f); lastSingleDay = null; runSingle(f)
+      cdSet(fileDay(f)); setLast(null); runSingle(f)
     };
-    $('cDay').onchange = () => { if (cnnFile) runSingle(cnnFile, true); else renderLstm() };
+    $('cDay').onchange = () => {
+      if (!rows.length) { note('bad', 'Data sensor belum dimuat', 'Tunggu sampai data Monitoring muncul (Terhubung ke Firebase), lalu ubah hari foto.'); const sv = +localStorage.getItem('seladaCDay'); if (sv) $('cDay').value = sv; return }
+      const nd = pickDay(); cdSet(nd);
+      if (cnnFile) { runSingle(cnnFile, true); return }
+      /* foto yang sudah tersimpan (mis. setelah refresh): pindahkan ke hari yang baru */
+      const od = lastSingleDay, e = od != null ? lHist[od] : null;
+      if (e && e.m != null && od !== nd) {
+        if (lHist[nd] && lHist[nd].m != null && !confirm('Hari ke-' + nd + ' sudah punya foto. Timpa dengan foto dari hari ke-' + od + '?')) { cdSet(od); return }
+        delete e.preds; lHist[nd] = e; delete lHist[od]; const cur = curDay();
+        if (od === cur) { cnnMat = null; try { localStorage.removeItem('seladaCnnMat') } catch (x) { } }
+        if (nd === cur) { cnnMat = { m: e.m, w: e.w, src: e.src, t: e.t }; try { localStorage.setItem('seladaCnnMat', JSON.stringify(cnnMat)) } catch (x) { } }
+        setLast(nd); viewDay = nd >= cur ? null : nd; lstmRemote = null; saveHist(); renderLstm();
+        note('ok', 'Hari foto diubah', 'Foto dipindah dari hari ke-' + od + ' ke hari ke-' + nd + ', prediksi LSTM dihitung ulang.'); return
+      }
+      renderLstm()
+    };
+    const stepDay = n => { $('cDay').value = Math.max(1, (Math.round(+$('cDay').value) || vd()) + n); $('cDay').onchange() };
+    $('cDayMin').onclick = () => stepDay(-1); $('cDayPlus').onclick = () => stepDay(1);
     /* Upload Folder: semua foto diproses berurutan, tiap foto masuk ke hari sesuai tanggal file */
     const isMob = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1 || matchMedia('(pointer:coarse)').matches;
     $('cFolderBtn').onclick = () => (isMob ? $('cFiles') : $('cFolder')).click(); /* HP tidak bisa memilih folder, jadi pilih banyak foto sekaligus */
@@ -2431,15 +2493,16 @@
         await new Promise(r => setTimeout(r, 15));
         try {
           const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(f) });
-          const r = analyzeImage(img); URL.revokeObjectURL(img.src);
+          const day0 = fileDay(f), r = analyzeImage(img, day0); URL.revokeObjectURL(img.src);
           if (!r.ok) { skip++; tolak.push(f.name); addCnnHist({ file: f.name, w: '-', fase: '-', p: '-', dis: 'Bukan selada (ditolak)', src: 'Segmentasi foto (folder)' }); continue }
           const day = fileDay(f); cnnDayOverride = day; try { cnnShow(r.cm, null, 'Segmentasi foto', r.px) } finally { cnnDayOverride = null }
-          const pr = cnnScore(r.cm), m = pr.indexOf(Math.max(...pr)); addCnnHist({ file: f.name, w: r.cm.toFixed(2), fase: CLS[m].n, p: pr[m].toFixed(1), dis: topDis(r.pct), src: 'Segmentasi foto (folder)' });
+          const pr = lastPr || cnnScore(r.cm), m = pr.indexOf(Math.max(...pr)); addCnnHist({ file: f.name, w: r.cm.toFixed(2), fase: CLS[m].n, p: pr[m].toFixed(1), dis: topDis(r.pct), src: 'Segmentasi foto (folder)' });
           ok++; dset.add(day); maxD = Math.max(maxD, day)
         } catch (x) { skip++; tolak.push(f.name + ' (tidak terbaca)') }
       }
-      cnnFile = null; lastSingleDay = null; $('cnnDel').hidden = true;
-      if (maxD) { $('cDay').value = maxD; viewDay = maxD >= curDay() ? null : maxD; renderLstm() }
+      if (ok > 1) rescaleAll();
+      cnnFile = null; setLast(null); $('cnnDel').hidden = true;
+      if (maxD) { cdSet(maxD); setLast(maxD); viewDay = maxD >= curDay() ? null : maxD; renderLstm() }
       $('cnnMsg').textContent = 'Folder selesai diproses: ' + ok + ' foto berhasil, ' + skip + ' dilewati.';
       if (ok) note('ok', 'Folder diproses', ok + ' foto tersimpan untuk ' + dset.size + ' hari berbeda (hari terakhir: ke-' + maxD + ').' + (skip ? ' ' + skip + ' foto DITOLAK karena bukan selada/tidak terbaca: ' + tolak.slice(0, 5).join(', ') + (tolak.length > 5 ? ', dst.' : '') + '.' : '') + ' Kalau beberapa foto jatuh di hari yang sama, foto terbaru yang dipakai.');
       else note('bad', 'Semua foto ditolak', 'Tidak ada foto selada di folder ini (' + skip + ' foto bukan selada/tidak terbaca), jadi tidak ada yang disimpan.')
@@ -2457,7 +2520,7 @@
         const pr = Array.isArray(j.probabilitas) && j.probabilitas.length === CLS.length ? j.probabilitas.map(x => x * 100) : null;
         if (j.selada === false) { cnnReset('Foto bukan selada menurut model CNN.'); note('bad', 'Foto bukan selada', 'Model CNN tidak mengenali foto ini sebagai selada.'); return }
         if (!pr && isNaN(w)) throw new Error('respons tidak berisi lebar_daun_cm atau probabilitas');
-        cnnDayOverride = pickDay(); try { cnnShow(isNaN(w) ? NaN : w, pr, 'Model CNN') } finally { cnnDayOverride = null } lastSingleDay = pickDay(); if (j.selada === true) note('ok', 'Selada terdeteksi', 'Model CNN mengenali foto ini sebagai selada.'); $('cnnMsg').textContent = 'Hasil diambil dari model CNN.';
+        cnnDayOverride = pickDay(); try { cnnShow(isNaN(w) ? NaN : w, pr, 'Model CNN') } finally { cnnDayOverride = null } setLast(pickDay()); if (j.selada === true) note('ok', 'Selada terdeteksi', 'Model CNN mengenali foto ini sebagai selada.'); $('cnnMsg').textContent = 'Hasil diambil dari model CNN.';
         const p2 = pr || cnnScore(w), m2 = p2.indexOf(Math.max(...p2));
         addCnnHist({ file: cnnFile.name, w: isNaN(w) ? '-' : w.toFixed(2), fase: CLS[m2].n, p: p2[m2].toFixed(1), dis: '-', src: 'Model CNN' })
       }
