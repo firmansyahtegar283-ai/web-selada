@@ -2038,8 +2038,9 @@
       const st = S.mulai || startT;
       $('dayBig').textContent = 'Hari ke-' + d; $('dayNum').textContent = d;
       $('dayStart').textContent = st ? '(Awal: ' + new Date(st + 'T00:00:00').toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) + ')' : '(Awal: otomatis dari data pertama)';
-      $('dayProg').style.width = Math.min(100, d / S.panen * 100) + '%';
-      $('dayHint').textContent = 'Siklus tanam: ' + d + ' / ' + S.panen + ' hari (' + Math.min(100, d / S.panen * 100).toFixed(1) + '%)' + (isCur ? '' : ' · hari ini: ke-' + cur);
+      const tot = S.panen + 4; /* umur maksimal 38 hari + 4 hari prediksi = 42 */
+      $('dayProg').style.width = Math.min(100, d / tot * 100) + '%';
+      $('dayHint').innerHTML = 'Siklus tanam: ' + d + ' / ' + tot + ' hari (' + Math.min(100, d / tot * 100).toFixed(1) + '%)<br>Umur maks. ' + S.panen + ' hari · prediksi sampai hari ke-' + tot + (isCur ? '' : '<br>Hari ini: ke-' + cur);
       $('dayMin').disabled = d <= 1; $('dayPlus').disabled = d >= cur;
       if (document.activeElement !== $('cDay') && !$('cDay').value) $('cDay').value = d; $('cDay').max = cur; $('cnnDayInfo').innerHTML = 'Hari yang sedang dilihat di LSTM: <b>hari ke-' + d + '</b>. Foto masuk ke hari yang diisi di kolom di atas (maksimal hari ke-' + cur + ').';
       /* sensor pada hari yang dilihat */
