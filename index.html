@@ -1724,7 +1724,6 @@
             <div class="big" id="dayBig">Hari ke-1</div>
             <div class="hint" style="margin:0 0 6px" id="dayStart">-</div>
             <div class="dayctl"><span>Ubah hari:</span><button class="btn alt" id="dayMin" type="button" aria-label="Hari sebelumnya">−</button><b id="dayNum">1</b><button class="btn alt" id="dayPlus" type="button" aria-label="Hari berikutnya">+</button></div>
-            <div class="dayctl" style="margin:0 0 8px"><span>Umur hari ini:</span><input id="umurNow" type="number" min="1" step="1" style="width:70px"><button class="btn" id="umurSave" type="button">💾 Simpan</button></div>
             <div class="prog"><i id="dayProg" style="width:0"></i></div>
             <div class="hint" style="margin:6px 0 0" id="dayHint">-</div>
           </div>
@@ -2065,7 +2064,6 @@
       if (lstmRemote && lstmDay !== cur) lstmRemote = null;
       /* kontrol hari */
       const st = S.mulai || startT;
-      if (document.activeElement !== $('umurNow')) $('umurNow').value = cur; $('umurNow').max = S.panen;
       $('dayBig').textContent = 'Hari ke-' + d; $('dayNum').textContent = d;
       $('dayStart').textContent = st ? '(Awal: ' + new Date(st + 'T00:00:00').toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) + ')' : '(Awal: otomatis dari data pertama)';
       const tot = S.panen + 4; /* umur maksimal 38 hari + 4 hari prediksi = 42 */
@@ -2505,11 +2503,6 @@
     const stepDay = n => { $('cDay').value = Math.max(1, (Math.round(+$('cDay').value) || vd()) + n); $('cDay').onchange() };
     $('cDayMin').onclick = () => stepDay(-1); $('cDayPlus').onclick = () => stepDay(1);
     $('cDay').addEventListener('input', dayInfo);
-    $('umurSave').onclick = () => {
-      const n = Math.round(+$('umurNow').value); if (!(n >= 1)) { note('bad', 'Umur belum diisi', 'Isi umur tanaman hari ini (1 sampai ' + S.panen + ').'); return }
-      const nn = Math.min(S.panen, n), lr = rows[rows.length - 1], base = lr ? dayStr(lr.t) : dayStr(Date.now()), ns = dayStr(new Date(base + 'T00:00:00').getTime() - (nn - 1) * 864e5);
-      applyMulai(ns); note('ok', 'Umur tanaman disimpan', 'Hari ini = hari ke-' + nn + ' (awal tanam ' + rwLbl(ns) + '), tersimpan permanen.')
-    };
     $('cDaySave').onclick = async () => {
       const v = Math.round(+$('cDay').value); if (!(v >= 1)) { note('bad', 'Hari belum diisi', 'Isi hari foto dulu (mis. 4), lalu tekan Simpan.'); return }
       cdSet(v); savedDay = v; try { localStorage.setItem('seladaCDaySaved', String(v)) } catch (e) { }
