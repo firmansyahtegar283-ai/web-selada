@@ -1671,9 +1671,9 @@
             <h3>⬆️ Upload Gambar</h3>
             <label class="dz" for="cFile"><b>Klik untuk pilih foto selada</b><small>JPG / PNG</small></label>
             <input id="cFile" type="file" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px">
-            <div class="btns" style="margin:10px 0 0"><button class="btn blue" id="cFolderBtn" type="button">📁 Upload Folder</button><button class="btn alt" id="cMultiBtn" type="button">🖼️ Pilih Banyak Foto</button></div>
+            <div class="btns" style="margin:10px 0 0"><button class="btn blue" id="cFolderBtn" type="button">📁 Upload Folder</button><button class="btn alt" id="cMultiBtn" type="button">🗜️ Upload ZIP / Banyak Foto</button></div>
             <input id="cFolder" type="file" accept="image/*" webkitdirectory multiple style="position:absolute;opacity:0;width:1px;height:1px">
-            <input id="cFiles" type="file" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;height:1px">
+            <input id="cFiles" type="file" accept="image/*,.zip,application/zip,application/x-zip-compressed" multiple style="position:absolute;opacity:0;width:1px;height:1px">
             <div class="note" id="cnnNote" hidden role="status"></div>
             <div class="cimgs" id="cnnImgs" hidden>
               <div><span>Gambar asli</span><canvas id="cOrig" aria-label="Gambar asli"></canvas></div>
@@ -1689,7 +1689,7 @@
             <label class="hint" for="cDay" style="display:block;margin:10px 0 4px">Foto diambil pada hari ke-</label>
             <input id="cDay" type="number" min="1" step="1" style="width:90px">
             <p class="hint" style="margin-top:10px" id="cnnDayInfo">-</p>
-            <p class="hint" style="margin:0 0 10px">Terisi otomatis dari tanggal file foto, bisa kamu ubah manual. Upload Folder: semua foto JPG/PNG di folder diproses sekaligus, tiap foto masuk ke harinya sendiri (dari tanggal file), prediksi LSTM dihitung per hari.</p>
+            <p class="hint" style="margin:0 0 10px">Terisi otomatis dari tanggal file foto, bisa kamu ubah manual. Upload Folder: semua foto JPG/PNG di folder diproses sekaligus, tiap foto masuk ke harinya sendiri (dari tanggal file), prediksi LSTM dihitung per hari. Di HP (tidak bisa pilih folder): ZIP-kan folder fotonya, lalu pilih file .zip lewat tombol Upload Folder / Upload ZIP.</p>
             <p class="hint" style="margin-top:10px" id="cnnMsg">Tanpa model, lebar daun diukur dari hasil segmentasi
               warna pada foto (bukan inferensi CNN sungguhan). Isi nilai cnn pada bagian KONFIGURASI di kode agar foto
               dikirim ke modelmu.</p>
@@ -2395,9 +2395,35 @@
     const isMob = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1 || matchMedia('(pointer:coarse)').matches;
     $('cFolderBtn').onclick = () => (isMob ? $('cFiles') : $('cFolder')).click(); /* HP tidak bisa memilih folder, jadi pilih banyak foto sekaligus */
     $('cMultiBtn').onclick = () => $('cFiles').click(); /* cara ini selalu bisa dipakai di HP maupun laptop */
+    /* baca file ZIP langsung di browser (tanpa library): folder foto di HP bisa di-ZIP lalu diupload sekali jalan */
+    async function unzipImages(file) {
+      if (typeof DecompressionStream === 'undefined') throw new Error('browser belum mendukung baca ZIP, pilih foto langsung');
+      const buf = await file.arrayBuffer(), dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder('utf-8');
+      let eo = -1; for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eo = i; break }
+      if (eo < 0) throw new Error('file ZIP rusak');
+      const n = dv.getUint16(eo + 10, true); let p = dv.getUint32(eo + 16, true); const out = [];
+      for (let k = 0; k < n; k++) {
+        if (dv.getUint32(p, true) !== 0x02014b50) break;
+        const method = dv.getUint16(p + 10, true), tm = dv.getUint16(p + 12, true), dt = dv.getUint16(p + 14, true), cs = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+        const name = dec.decode(u8.subarray(p + 46, p + 46 + nl)); p += 46 + nl + el + cl;
+        const base = name.split('/').pop(); if (!base || name.endsWith('/') || name.startsWith('__MACOSX') || base.startsWith('._') || !/\.(jpe?g|png|webp)$/i.test(base)) continue;
+        if (cs === 0xFFFFFFFF || dv.getUint32(lo, true) !== 0x04034b50) continue;
+        const ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), raw = new Blob([u8.subarray(ds, ds + cs)]);
+        let blob; try { blob = method === 0 ? raw : method === 8 ? await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob() : null } catch (e) { blob = null }
+        if (!blob) continue;
+        const ms = new Date(((dt >> 9) & 127) + 1980, ((dt >> 5) & 15) - 1, dt & 31, tm >> 11, (tm >> 5) & 63, (tm & 31) * 2).getTime(), ext = base.split('.').pop().toLowerCase();
+        out.push(new File([blob], base, { type: ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg', lastModified: ms }))
+      }
+      return out
+    }
     const runFolder = async e => {
-      const fs = [...e.target.files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png)$/i.test(f.name)).sort((a, b) => a.lastModified - b.lastModified || a.name.localeCompare(b.name)); e.target.value = '';
-      if (!fs.length) { note('bad', 'Folder kosong', 'Tidak ada foto JPG/PNG yang dipilih. Di HP, pilih banyak foto sekaligus (tahan lalu pilih beberapa).'); return }
+      const picked = [...e.target.files]; e.target.value = ''; let all = [], zipErr = '';
+      for (const f of picked) {
+        if (/\.zip$/i.test(f.name) || /zip/.test(f.type)) { $('cnnMsg').textContent = 'Membaca ZIP: ' + f.name + '...'; try { all.push(...await unzipImages(f)) } catch (x) { zipErr = x.message } }
+        else all.push(f)
+      }
+      const fs = all.filter(f => /^image\//.test(f.type) || /\.(jpe?g|png)$/i.test(f.name)).sort((a, b) => a.lastModified - b.lastModified || a.name.localeCompare(b.name));
+      if (!fs.length) { note('bad', 'Folder kosong', (zipErr ? 'ZIP tidak bisa dibaca: ' + zipErr + '. ' : '') + 'Tidak ada foto JPG/PNG yang ditemukan. Di HP: ZIP-kan folder fotonya lalu pilih file .zip itu, atau pilih banyak foto sekaligus.'); return }
       $('cnnNote').hidden = true; $('cnnImgs').hidden = false; $('cnnLeg').hidden = false;
       let ok = 0, skip = 0, maxD = 0; const dset = new Set(), tolak = [];
       for (let i = 0; i < fs.length; i++) {
