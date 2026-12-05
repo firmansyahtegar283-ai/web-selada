@@ -1671,7 +1671,7 @@
             <h3>⬆️ Upload Gambar</h3>
             <label class="dz" for="cFile"><b>Klik untuk pilih foto selada</b><small>JPG / PNG</small></label>
             <input id="cFile" type="file" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px">
-            <div class="btns" style="margin:10px 0 0"><button class="btn blue" id="cFolderBtn" type="button">📁 Upload Folder</button></div>
+            <div class="btns" style="margin:10px 0 0"><button class="btn blue" id="cFolderBtn" type="button">📁 Upload Folder</button><button class="btn alt" id="cMultiBtn" type="button">🖼️ Pilih Banyak Foto</button></div>
             <input id="cFolder" type="file" accept="image/*" webkitdirectory multiple style="position:absolute;opacity:0;width:1px;height:1px">
             <input id="cFiles" type="file" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;height:1px">
             <div class="note" id="cnnNote" hidden role="status"></div>
@@ -2392,30 +2392,31 @@
     };
     $('cDay').onchange = () => { if (cnnFile) runSingle(cnnFile, true); else renderLstm() };
     /* Upload Folder: semua foto diproses berurutan, tiap foto masuk ke hari sesuai tanggal file */
-    const isMob = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    const isMob = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1 || matchMedia('(pointer:coarse)').matches;
     $('cFolderBtn').onclick = () => (isMob ? $('cFiles') : $('cFolder')).click(); /* HP tidak bisa memilih folder, jadi pilih banyak foto sekaligus */
+    $('cMultiBtn').onclick = () => $('cFiles').click(); /* cara ini selalu bisa dipakai di HP maupun laptop */
     const runFolder = async e => {
       const fs = [...e.target.files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png)$/i.test(f.name)).sort((a, b) => a.lastModified - b.lastModified || a.name.localeCompare(b.name)); e.target.value = '';
       if (!fs.length) { note('bad', 'Folder kosong', 'Tidak ada foto JPG/PNG yang dipilih. Di HP, pilih banyak foto sekaligus (tahan lalu pilih beberapa).'); return }
       $('cnnNote').hidden = true; $('cnnImgs').hidden = false; $('cnnLeg').hidden = false;
-      let ok = 0, skip = 0, maxD = 0; const dset = new Set();
+      let ok = 0, skip = 0, maxD = 0; const dset = new Set(), tolak = [];
       for (let i = 0; i < fs.length; i++) {
         const f = fs[i]; $('cnnMsg').textContent = 'Memproses folder: ' + (i + 1) + ' / ' + fs.length + ' (' + f.name + ')...';
         await new Promise(r => setTimeout(r, 15));
         try {
           const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(f) });
           const r = analyzeImage(img); URL.revokeObjectURL(img.src);
-          if (!r.ok) { skip++; addCnnHist({ file: f.name, w: '-', fase: '-', p: '-', dis: 'Bukan selada', src: 'Segmentasi foto' }); continue }
+          if (!r.ok) { skip++; tolak.push(f.name); addCnnHist({ file: f.name, w: '-', fase: '-', p: '-', dis: 'Bukan selada (ditolak)', src: 'Segmentasi foto (folder)' }); continue }
           const day = fileDay(f); cnnDayOverride = day; try { cnnShow(r.cm, null, 'Segmentasi foto', r.px) } finally { cnnDayOverride = null }
           const pr = cnnScore(r.cm), m = pr.indexOf(Math.max(...pr)); addCnnHist({ file: f.name, w: r.cm.toFixed(2), fase: CLS[m].n, p: pr[m].toFixed(1), dis: topDis(r.pct), src: 'Segmentasi foto (folder)' });
           ok++; dset.add(day); maxD = Math.max(maxD, day)
-        } catch (x) { skip++ }
+        } catch (x) { skip++; tolak.push(f.name + ' (tidak terbaca)') }
       }
       cnnFile = null; lastSingleDay = null; $('cnnDel').hidden = true;
       if (maxD) { $('cDay').value = maxD; viewDay = maxD >= curDay() ? null : maxD; renderLstm() }
       $('cnnMsg').textContent = 'Folder selesai diproses: ' + ok + ' foto berhasil, ' + skip + ' dilewati.';
-      if (ok) note('ok', 'Folder diproses', ok + ' foto tersimpan untuk ' + dset.size + ' hari berbeda (hari terakhir: ke-' + maxD + ').' + (skip ? ' ' + skip + ' foto dilewati (bukan selada/tidak terbaca).' : '') + ' Kalau beberapa foto jatuh di hari yang sama, foto terbaru yang dipakai.');
-      else note('bad', 'Tidak ada selada', 'Semua foto di folder tidak dikenali sebagai selada.')
+      if (ok) note('ok', 'Folder diproses', ok + ' foto tersimpan untuk ' + dset.size + ' hari berbeda (hari terakhir: ke-' + maxD + ').' + (skip ? ' ' + skip + ' foto DITOLAK karena bukan selada/tidak terbaca: ' + tolak.slice(0, 5).join(', ') + (tolak.length > 5 ? ', dst.' : '') + '.' : '') + ' Kalau beberapa foto jatuh di hari yang sama, foto terbaru yang dipakai.');
+      else note('bad', 'Semua foto ditolak', 'Tidak ada foto selada di folder ini (' + skip + ' foto bukan selada/tidak terbaca), jadi tidak ada yang disimpan.')
     };
     $('cFolder').onchange = runFolder; $('cFiles').onchange = runFolder;
     $('cnnDel').onclick = () => {
