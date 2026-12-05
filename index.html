@@ -1819,6 +1819,8 @@
     /* KONFIGURASI: ubah nilai di sini (url Firebase, ip kamera, url model CNN, fov = lebar bidang foto dalam cm (lebar area nyata yang tertangkap kamera saat memotret), mulai = tanggal hari pertama data (YYYY-MM-DD, kosong = otomatis dari data pertama), panen = hari panen, lstm = url model LSTM) */
     const DEF = { url: 'https://smart-farming-selada-default-rtdb.asia-southeast1.firebasedatabase.app/kelompok2.json', poll: 2000, cnn: '', fov: 10, mulai: '', panen: 38, lstm: '', demo: false, theme: 'dark', cam: '10.96.92.235', cp: 80, sp: 81, sPath: '/stream', tmin: 20, tmax: 28, hmin: 60, hmax: 80, smin: 65, smax: 78 };
     let S = { ...DEF }; try { S = { ...DEF, ...JSON.parse(localStorage.getItem('selada') || '{}') } } catch (e) { }
+    /* siklus tanam dikunci 38 hari: nilai lama (mis. 45) yang pernah tersimpan di browser diabaikan dan dihapus */
+    S.panen = DEF.panen; try { const o = JSON.parse(localStorage.getItem('selada') || '{}'); if ('panen' in o) { delete o.panen; localStorage.setItem('selada', JSON.stringify(o)) } } catch (e) { }
     S.smin = DEF.smin; S.smax = DEF.smax; /* rentang kelembapan tanah selalu mengikuti KONFIGURASI, bukan nilai lama di browser */
     (function () { const r = document.documentElement; S.theme === 'auto' ? r.removeAttribute('data-theme') : r.setAttribute('data-theme', S.theme) })();
     let rows = [], tblRows = [], seen = new Set(), alerts = [], lastState = '', unread = 0, timer = null, demoT = 26, demoS = 70, charts = {};
@@ -1972,7 +1974,7 @@
     }
     async function loadLstmStore() {
       try { mergeHist(await idbGet('hist')); mergeImgs(await idbGet('imgs')) } catch (e) { }
-      renderLstm(); restoreCnn();
+      migrateSiklus(); renderLstm(); restoreCnn();
       if (S.demo) return;
       try {
         const [a, b] = await Promise.all([fetch(lsUrl('lstm_riwayat')), fetch(lsUrl('lstm_foto'))]);
@@ -1980,6 +1982,13 @@
         mergeHist(await a.json()); mergeImgs(await b.json()); renderLstm(); restoreCnn(); persistLstm();
         try { const r3 = await fetch(lsUrl('lstm_pengaturan')); const o3 = r3.ok ? await r3.json() : null; if (o3 && o3.hariFoto > 0 && !savedDay) { savedDay = +o3.hariFoto; localStorage.setItem('seladaCDaySaved', String(savedDay)); $('cDay').value = savedDay; dayInfo() } } catch (e) { }
       } catch (e) { saveInfo(false, '⚠ Tersimpan di browser saja. Firebase tidak terbaca: ' + e.message) }
+    }
+    /* prediksi & kematangan lama (dihitung dengan siklus 45 hari) dihitung ulang sekali dengan siklus 38 hari */
+    function migrateSiklus() {
+      try { if (localStorage.getItem('seladaSiklus') === String(S.panen)) return } catch (e) { }
+      Object.keys(lHist).forEach(k => { if (lHist[k]) delete lHist[k].preds });
+      if (Object.values(lHist).some(e => e && e.fr > 0)) rescaleAll(); else saveHist();
+      try { localStorage.setItem('seladaSiklus', String(S.panen)) } catch (e) { }
     }
     /* tampilkan lagi hasil CNN terakhir (hari paling akhir yang punya foto) setelah halaman dimuat ulang */
     function restoreCnn() {
@@ -2059,8 +2068,7 @@
       const man = lImgs[d] || [], sImg = snap && snap.img;
       $('lCards').innerHTML = [0, 1, 2, 3].map(i => {
         const p = preds ? preds[i] : null, own = man[i], im = own || sImg, dd = hp + i;
-        if (dd > S.panen) return `<div class="lcard" style="opacity:.6"><div class="top"><span>HARI KE-${dd} (H+${i + 1})</span><span class="badge">Selesai</span></div><div class="pct" style="font-size:1rem">Di luar siklus</div><div class="vis">Masa tanam berakhir di hari ke-${S.panen}</div></div>`;
-        return `<div class="lcard"><div class="top"><span>HARI KE-${dd} (H+${i + 1})</span><span class="badge ${p == null ? '' : 'ok'}">${p == null ? 'Menunggu' : stage(p)}</span></div><div class="pct">${p == null ? '--' : p.toFixed(1)}%<small style="font-size:.7rem;font-weight:600;color:var(--muted);margin-left:6px">Kesiapan Panen</small></div><div class="prog"><i style="width:${p == null ? 0 : p}%"></i></div><div class="vis">Visualisasi Kondisi${own ? '' : sImg ? ' (foto CNN hari ke-' + d + ')' : ''}</div><div class="vbox" data-i="${i}" role="button" tabindex="0" aria-label="Unggah foto hari ke-${dd}">${im ? `<img src="${im}" alt="Foto kondisi hari ke-${dd}">${own ? `<button class="vdel" data-del="${i}" type="button">Hapus</button>` : ''}` : '＋ Unggah foto'}</div></div>`
+        return `<div class="lcard"><div class="top"><span>HARI KE-${dd} (H+${i + 1})</span><span class="badge ${p == null ? '' : 'ok'}">${p == null ? 'Menunggu' : stage(p)}</span></div><div class="pct">${p == null ? '--' : p.toFixed(1)}%<small style="font-size:.7rem;font-weight:600;color:var(--muted);margin-left:6px">Kesiapan Panen</small></div><div class="prog"><i style="width:${p == null ? 0 : p}%"></i></div><div class="vis">${dd > S.panen ? 'Setelah siklus ' + S.panen + ' hari · ' : ''}Visualisasi Kondisi${own ? '' : sImg ? ' (foto CNN hari ke-' + d + ')' : ''}</div><div class="vbox" data-i="${i}" role="button" tabindex="0" aria-label="Unggah foto hari ke-${dd}">${im ? `<img src="${im}" alt="Foto kondisi hari ke-${dd}">${own ? `<button class="vdel" data-del="${i}" type="button">Hapus</button>` : ''}` : '＋ Unggah foto'}</div></div>`
       }).join('');
       const pm = $('pmState'); if (last) { const on = last.pump; pm.textContent = on ? 'ON (Menyiram)' : 'OFF (Standby)'; pm.className = 'pm-state ' + (on ? 'on' : 'off'); $('pmSub').textContent = 'Otomatisasi Aktif' } else { pm.textContent = '--'; pm.className = 'pm-state'; $('pmSub').textContent = 'Menunggu data' }
       $('tbLstm').innerHTML = rows.length ? rows.slice(-5).reverse().map(r => `<tr><td>${new Date(r.t).toLocaleString('id-ID')}</td><td>${r.soil} %</td><td>${r.temp} °C</td><td><span class="badge ${r.status === 'Normal' ? 'ok' : 'warn'}">${r.status}</span></td></tr>`).join('') : '<tr><td colspan="4" class="empty">Belum ada data.</td></tr>'; renderLong()
@@ -2068,10 +2076,10 @@
     function renderLong() {
       const c = charts.lMat, last = rows[rows.length - 1];
       if (!last && !cnnMat && !Object.keys(lHist).length) { c.data.labels = []; c.data.datasets.forEach(d => d.data = []); c.update(); return }
-      const d = vd(), pd = [0, 1, 2, 3].map(k => d + 1 + k), tot = Math.max(d, Math.min(pd[3], S.panen)), labels = Array.from({ length: tot }, (_, i) => 'Hari ' + (i + 1));
+      const d = vd(), pd = [0, 1, 2, 3].map(k => d + 1 + k), tot = Math.max(d, pd[3]), labels = Array.from({ length: tot }, (_, i) => 'Hari ' + (i + 1));
       const obs = Array(tot).fill(null), fc = Array(tot).fill(null), pr = lstmPreds || pd.map(x => x / S.panen * 100);
       for (let k = 1; k <= d; k++) { const mm = matOf(k); obs[k - 1] = mm ? +mm.m.toFixed(1) : +Math.min(100, k / S.panen * 100).toFixed(1) }
-      fc[d - 1] = obs[d - 1]; pd.forEach((x, j) => { if (x <= S.panen) fc[x - 1] = +(+pr[j]).toFixed(1) });
+      fc[d - 1] = obs[d - 1]; pd.forEach((x, j) => { fc[x - 1] = +(+pr[j]).toFixed(1) });
       c.data.labels = labels; c.data.datasets[0].data = obs; c.data.datasets[1].data = fc; c.update();
       $('lgHint').textContent = 'Tingkat kematangan hari ke-1 sampai ke-' + d + '. Garis putus-putus: prediksi hari ke-' + pd[0] + ' sampai ' + pd[3] + ' dari kartu prediksi di atas.'
     }
