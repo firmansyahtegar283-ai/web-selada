@@ -1724,6 +1724,7 @@
             <div class="big" id="dayBig">Hari ke-1</div>
             <div class="hint" style="margin:0 0 6px" id="dayStart">-</div>
             <div class="dayctl"><span>Ubah hari:</span><button class="btn alt" id="dayMin" type="button" aria-label="Hari sebelumnya">−</button><b id="dayNum">1</b><button class="btn alt" id="dayPlus" type="button" aria-label="Hari berikutnya">+</button></div>
+            <div class="dayctl" style="margin:0 0 8px"><span>Umur hari ini:</span><input id="umurNow" type="number" min="1" step="1" style="width:70px"><button class="btn" id="umurSave" type="button">💾 Simpan</button></div>
             <div class="prog"><i id="dayProg" style="width:0"></i></div>
             <div class="hint" style="margin:6px 0 0" id="dayHint">-</div>
           </div>
@@ -1817,9 +1818,10 @@
   <script>
     const $ = id => document.getElementById(id), css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
     /* KONFIGURASI: ubah nilai di sini (url Firebase, ip kamera, url model CNN, fov = lebar bidang foto dalam cm (lebar area nyata yang tertangkap kamera saat memotret), mulai = tanggal hari pertama data (YYYY-MM-DD, kosong = otomatis dari data pertama), panen = hari panen, lstm = url model LSTM) */
-    const DEF = { url: 'https://smart-farming-selada-default-rtdb.asia-southeast1.firebasedatabase.app/kelompok2.json', poll: 2000, cnn: '', fov: 10, mulai: '', panen: 38, lstm: '', demo: false, theme: 'dark', cam: '10.96.92.235', cp: 80, sp: 81, sPath: '/stream', tmin: 20, tmax: 28, hmin: 60, hmax: 80, smin: 65, smax: 78 };
+    const DEF = { url: 'https://smart-farming-selada-default-rtdb.asia-southeast1.firebasedatabase.app/kelompok2.json', poll: 2000, cnn: '', fov: 10, mulai: '2026-10-29', panen: 38, lstm: '', demo: false, theme: 'dark', cam: '10.96.92.235', cp: 80, sp: 81, sPath: '/stream', tmin: 20, tmax: 28, hmin: 60, hmax: 80, smin: 65, smax: 78 };
     let S = { ...DEF }; try { S = { ...DEF, ...JSON.parse(localStorage.getItem('selada') || '{}') } } catch (e) { }
     /* siklus tanam dikunci 38 hari: nilai lama (mis. 45) yang pernah tersimpan di browser diabaikan dan dihapus */
+    try { const mu = localStorage.getItem('seladaMulaiUser'); if (mu) S.mulai = mu } catch (e) { }
     S.panen = DEF.panen; try { const o = JSON.parse(localStorage.getItem('selada') || '{}'); if ('panen' in o) { delete o.panen; localStorage.setItem('selada', JSON.stringify(o)) } } catch (e) { }
     S.smin = DEF.smin; S.smax = DEF.smax; /* rentang kelembapan tanah selalu mengikuti KONFIGURASI, bukan nilai lama di browser */
     (function () { const r = document.documentElement; S.theme === 'auto' ? r.removeAttribute('data-theme') : r.setAttribute('data-theme', S.theme) })();
@@ -1960,13 +1962,36 @@
     function mergeHist(o) { Object.keys(o || {}).forEach(k => { const m = /^h?(\d+)$/.exec(k), v = o[k]; if (!m || !v || typeof v !== 'object') return; const d = m[1], c = lHist[d]; if (!c || (v.t || 0) > (c.t || 0) || (c.m == null && v.m != null)) lHist[d] = v }) }
     function mergeImgs(o) { Object.keys(o || {}).forEach(k => { const m = /^h?(\d+)$/.exec(k), v = o[k]; if (!m || !v) return; const d = m[1], a = lImgs[d] = lImgs[d] || [null, null, null, null]; [0, 1, 2, 3].forEach(i => { const x = Array.isArray(v) ? v[i] : v['i' + i]; if (x && !a[i]) a[i] = x }) }) }
     const saveInfo = (ok, t) => { const el = $('lSave'); if (el) { el.textContent = t; el.style.color = ok ? 'var(--ok)' : 'var(--warn)' } };
+    /* pengaturan yang ikut disimpan ke cloud: tanggal awal tanam (penomoran hari) + hari foto yang disimpan */
+    const pengaturan = () => { const o = { mulai: S.mulai || startT || '' }; if (savedDay) o.hariFoto = savedDay; return o };
+    const legacyStart = (() => { try { return localStorage.getItem('seladaMulaiApplied') || localStorage.getItem('seladaMulai') } catch (e) { return null } })();
+    const dOff = (from, to) => Math.round((new Date(from + 'T00:00:00') - new Date(to + 'T00:00:00')) / 864e5);
+    const shiftObj = (o, off) => { const r = {}; Object.keys(o || {}).forEach(k => { const m = /^h?(\d+)$/.exec(k); if (!m) return; const nd = +m[1] + off; if (nd >= 1 && nd <= S.panen) r[(k[0] === 'h' ? 'h' : '') + nd] = o[k] }); return r };
+    /* geser nomor hari semua foto/prediksi saat tanggal awal tanam berubah */
+    function shiftAll(off) {
+      if (!off) return; lHist = shiftObj(lHist, off); lImgs = shiftObj(lImgs, off);
+      const cl = d => Math.min(S.panen, Math.max(1, d + off));
+      if (savedDay) { savedDay = cl(savedDay); try { localStorage.setItem('seladaCDaySaved', String(savedDay)); localStorage.setItem('seladaCDay', String(savedDay)) } catch (e) { } $('cDay').value = savedDay; dayInfo() }
+      if (lastSingleDay) setLast(cl(lastSingleDay)); viewDay = null
+    }
+    function afterMulai() {
+      try { localStorage.setItem('seladaMulaiApplied', S.mulai || startT || '') } catch (e) { }
+      Object.keys(lHist).forEach(k => { if (lHist[k]) delete lHist[k].preds });
+      const c = lHist[curDay()]; if (c && c.m != null) { cnnMat = { m: c.m, w: c.w, src: c.src, t: c.t }; try { localStorage.setItem('seladaCnnMat', JSON.stringify(cnnMat)) } catch (x) { } } else { cnnMat = null; try { localStorage.removeItem('seladaCnnMat') } catch (x) { } }
+      lstmRemote = null; persistLstm(); renderLstm()
+    }
+    function migrateMulai() { const eff = S.mulai || startT; if (!eff) return; const off = legacyStart && legacyStart !== eff ? dOff(legacyStart, eff) : 0; shiftAll(off); if (off) afterMulai(); else { try { localStorage.setItem('seladaMulaiApplied', eff) } catch (e) { } } }
+    function applyMulai(ns) {
+      const os = S.mulai || startT, off = os && os !== ns ? dOff(os, ns) : 0; shiftAll(off);
+      S.mulai = ns; startT = ns; try { localStorage.setItem('seladaMulaiUser', ns); localStorage.setItem('seladaMulai', ns) } catch (e) { } afterMulai()
+    }
     let persistT = null;
     const persistLstm = () => { clearTimeout(persistT); persistT = setTimeout(doPersist, 400) };
     async function doPersist() {
       let local = false, cloud = false, err = '';
       try { await idbSet('hist', lHist); await idbSet('imgs', lImgs); local = true; try { localStorage.removeItem('seladaLstmHist'); localStorage.removeItem('seladaImgs2') } catch (e) { } }
       catch (e) { try { localStorage.setItem('seladaLstmHist', JSON.stringify(lHist)); local = true } catch (x) { err = 'penyimpanan browser penuh' } }
-      if (!S.demo) { try { await Promise.all([fbPut('lstm_riwayat', toFbHist()), fbPut('lstm_foto', toFbImgs())]); cloud = true } catch (e) { err = e.message } }
+      if (!S.demo) { try { await Promise.all([fbPut('lstm_riwayat', toFbHist()), fbPut('lstm_foto', toFbImgs()), fbPut('lstm_pengaturan', pengaturan())]); cloud = true } catch (e) { err = e.message } }
       const n = Object.keys(lHist).length, t = new Date().toLocaleTimeString('id-ID');
       if (local && cloud) saveInfo(true, '✔ Tersimpan permanen (browser + Firebase) · ' + n + ' hari · ' + t);
       else if (local) saveInfo(false, '⚠ Tersimpan di browser saja' + (S.demo ? ' (mode demo)' : '. Firebase gagal: ' + err));
@@ -1974,13 +1999,17 @@
     }
     async function loadLstmStore() {
       try { mergeHist(await idbGet('hist')); mergeImgs(await idbGet('imgs')) } catch (e) { }
-      migrateSiklus(); renderLstm(); restoreCnn();
+      migrateMulai(); migrateSiklus(); renderLstm(); restoreCnn();
       if (S.demo) return;
       try {
-        const [a, b] = await Promise.all([fetch(lsUrl('lstm_riwayat')), fetch(lsUrl('lstm_foto'))]);
+        const [a, b, c] = await Promise.all([fetch(lsUrl('lstm_riwayat')), fetch(lsUrl('lstm_foto')), fetch(lsUrl('lstm_pengaturan'))]);
         if (!a.ok || !b.ok) throw new Error('HTTP ' + (a.ok ? b.status : a.status));
-        mergeHist(await a.json()); mergeImgs(await b.json()); renderLstm(); restoreCnn(); persistLstm();
-        try { const r3 = await fetch(lsUrl('lstm_pengaturan')); const o3 = r3.ok ? await r3.json() : null; if (o3 && o3.hariFoto > 0 && !savedDay) { savedDay = +o3.hariFoto; localStorage.setItem('seladaCDaySaved', String(savedDay)); $('cDay').value = savedDay; dayInfo() } } catch (e) { }
+        let o3 = null; try { o3 = c.ok ? await c.json() : null } catch (e) { }
+        /* data cloud memakai penomoran hari dari tanggal awal tanam yang tersimpan bersamanya */
+        const eff = S.mulai || startT, cs = (o3 && o3.mulai) || legacyStart, off = cs && eff && cs !== eff ? dOff(cs, eff) : 0;
+        mergeHist(off ? shiftObj(await a.json(), off) : await a.json()); mergeImgs(off ? shiftObj(await b.json(), off) : await b.json());
+        if (o3 && o3.hariFoto > 0 && !savedDay) { savedDay = Math.min(S.panen, Math.max(1, +o3.hariFoto + off)); try { localStorage.setItem('seladaCDaySaved', String(savedDay)) } catch (e) { } $('cDay').value = savedDay; dayInfo() }
+        renderLstm(); restoreCnn(); persistLstm()
       } catch (e) { saveInfo(false, '⚠ Tersimpan di browser saja. Firebase tidak terbaca: ' + e.message) }
     }
     /* prediksi & kematangan lama (dihitung dengan siklus 45 hari) dihitung ulang sekali dengan siklus 38 hari */
@@ -2036,6 +2065,7 @@
       if (lstmRemote && lstmDay !== cur) lstmRemote = null;
       /* kontrol hari */
       const st = S.mulai || startT;
+      if (document.activeElement !== $('umurNow')) $('umurNow').value = cur; $('umurNow').max = S.panen;
       $('dayBig').textContent = 'Hari ke-' + d; $('dayNum').textContent = d;
       $('dayStart').textContent = st ? '(Awal: ' + new Date(st + 'T00:00:00').toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) + ')' : '(Awal: otomatis dari data pertama)';
       const tot = S.panen + 4; /* umur maksimal 38 hari + 4 hari prediksi = 42 */
@@ -2475,15 +2505,20 @@
     const stepDay = n => { $('cDay').value = Math.max(1, (Math.round(+$('cDay').value) || vd()) + n); $('cDay').onchange() };
     $('cDayMin').onclick = () => stepDay(-1); $('cDayPlus').onclick = () => stepDay(1);
     $('cDay').addEventListener('input', dayInfo);
+    $('umurSave').onclick = () => {
+      const n = Math.round(+$('umurNow').value); if (!(n >= 1)) { note('bad', 'Umur belum diisi', 'Isi umur tanaman hari ini (1 sampai ' + S.panen + ').'); return }
+      const nn = Math.min(S.panen, n), lr = rows[rows.length - 1], base = lr ? dayStr(lr.t) : dayStr(Date.now()), ns = dayStr(new Date(base + 'T00:00:00').getTime() - (nn - 1) * 864e5);
+      applyMulai(ns); note('ok', 'Umur tanaman disimpan', 'Hari ini = hari ke-' + nn + ' (awal tanam ' + rwLbl(ns) + '), tersimpan permanen.')
+    };
     $('cDaySave').onclick = async () => {
       const v = Math.round(+$('cDay').value); if (!(v >= 1)) { note('bad', 'Hari belum diisi', 'Isi hari foto dulu (mis. 4), lalu tekan Simpan.'); return }
       cdSet(v); savedDay = v; try { localStorage.setItem('seladaCDaySaved', String(v)) } catch (e) { }
-      dayInfo(); let cloud = !S.demo; if (cloud) { try { await fbPut('lstm_pengaturan', { hariFoto: v }) } catch (e) { cloud = false } }
+      dayInfo(); let cloud = !S.demo; if (cloud) { try { await fbPut('lstm_pengaturan', pengaturan()) } catch (e) { cloud = false } }
       note('ok', 'Hari foto disimpan', 'Hari ke-' + v + ' tersimpan permanen' + (S.demo ? ' di browser.' : cloud ? ' (browser + Firebase), tidak berubah saat refresh.' : ' di browser (Firebase gagal).'))
     };
     $('cDayAuto').onclick = async () => {
       savedDay = null; try { localStorage.removeItem('seladaCDaySaved') } catch (e) { }
-      if (!S.demo) { try { await fbPut('lstm_pengaturan', {}) } catch (e) { } }
+      if (!S.demo) { try { await fbPut('lstm_pengaturan', pengaturan()) } catch (e) { } }
       dayInfo(); note('ok', 'Kembali otomatis', 'Hari foto diisi otomatis dari tanggal file saat upload.')
     };
     dayInfo();
