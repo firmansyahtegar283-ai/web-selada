@@ -1853,7 +1853,17 @@
     /* ambil data */
     async function fetchFb(limit) {
       const u = S.url + (S.url.includes('?') ? '&' : '?') + 'orderBy=%22$key%22&limitToLast=' + limit;
-      const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json()
+      const ac = new AbortController(), to = setTimeout(() => ac.abort(), 8000);
+      try {
+        const r = await fetch(u, { signal: ac.signal, cache: 'no-store' });
+        if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'Akses ditolak (cek Rules Firebase)' : r.status === 404 ? 'Alamat database tidak ditemukan (cek URL)' : 'HTTP ' + r.status);
+        return await r.json()
+      } catch (e) {
+        if (e.name === 'AbortError') throw new Error('Koneksi timeout, sinyal lemah');
+        if (!navigator.onLine) throw new Error('HP sedang offline');
+        if (e instanceof TypeError) throw new Error('Tidak bisa menjangkau Firebase (cek internet / Wi-Fi)');
+        throw e
+      } finally { clearTimeout(to) }
     }
     function ingest(obj) {
       if (!obj) return 0; let list = [];
@@ -1892,6 +1902,11 @@
     }
     function fbState(s, m) { $('fbDot').className = 'dot ' + (s === 'ok' ? 'ok' : 'err'); $('fbTxt').textContent = s === 'ok' ? (m || 'Terhubung ke Firebase') : 'Gagal: ' + m }
     function restart() { clearInterval(timer); timer = setInterval(poll, Math.max(1000, S.poll)) }
+    /* sambung ulang otomatis saat internet kembali / tab dibuka lagi, atau klik status koneksi untuk coba lagi */
+    function reconnect() { if (S.demo) return; fbState('err', 'Mencoba menyambung ulang...'); poll() }
+    addEventListener('online', reconnect);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && $('fbDot').classList.contains('err')) reconnect() });
+    { const pl = $('fbDot').closest('.pill'); if (pl) { pl.style.cursor = 'pointer'; pl.title = 'Status koneksi Firebase (klik untuk coba sambung ulang)'; pl.addEventListener('click', reconnect) } }
 
     /* statistik & regresi */
     const col = k => rows.map(r => r[k]);
@@ -2030,7 +2045,7 @@
     /* curDay = hari terbaru yang sudah ada datanya; vd = hari yang sedang dilihat (1 .. curDay, tidak bisa melewati hari ini) */
     /* umur tanaman maksimal = panjang siklus (38 hari) */
     const curDay = () => { const l = rows[rows.length - 1]; return l ? Math.min(S.panen, Math.max(1, dayOf(l.t))) : 1 };
-    const vd = () => Math.min(Math.max(1, viewDay == null ? curDay() : viewDay), curDay());
+    const vd = () => Math.min(Math.max(1, viewDay == null ? curDay() : viewDay), S.panen);
     const hpOf = () => vd() + 1;
     const matOf = d => lHist[d] && lHist[d].m != null ? lHist[d] : (d === curDay() ? cnnMat : null);
     const stage = p => p < 10 ? 'Bibit' : p < 90 ? 'Masa Pertumbuhan' : 'Siap Panen';
@@ -2069,14 +2084,14 @@
       const tot = S.panen + 4; /* umur maksimal 38 hari + 4 hari prediksi = 42 */
       $('dayProg').style.width = Math.min(100, d / tot * 100) + '%';
       $('dayHint').innerHTML = 'Siklus tanam: ' + d + ' / ' + tot + ' hari (' + Math.min(100, d / tot * 100).toFixed(1) + '%)<br>Umur maks. ' + S.panen + ' hari · prediksi sampai hari ke-' + tot + (isCur ? '' : '<br>Hari ini: ke-' + cur);
-      $('dayMin').disabled = d <= 1; $('dayPlus').disabled = d >= cur;
+      $('dayMin').disabled = d <= 1; $('dayPlus').disabled = d >= S.panen;
       if (document.activeElement !== $('cDay') && !$('cDay').value) $('cDay').value = d; $('cDay').max = cur; $('cnnDayInfo').innerHTML = 'Hari yang sedang dilihat di LSTM: <b>hari ke-' + d + '</b>. Foto masuk ke hari yang diisi di kolom di atas (maksimal hari ke-' + cur + ').';
       /* sensor pada hari yang dilihat */
       let rd = last; if (!isCur) { rd = null; for (let i = rows.length - 1; i >= 0; i--)if (dayOf(rows[i].t) === d) { rd = rows[i]; break } }
       if (rd) { $('lSoil').textContent = rd.soil + ' %'; $('lSoilT').textContent = 'Update: ' + fmtT(rd.t); $('lTemp').textContent = rd.temp + ' °C'; $('lTempT').textContent = 'Update: ' + fmtT(rd.t) }
       else { const t = last ? 'Tidak ada data sensor hari ke-' + d : 'Menunggu data'; $('lSoil').textContent = '-- %'; $('lTemp').textContent = '-- °C'; $('lSoilT').textContent = t; $('lTempT').textContent = t }
       /* prediksi */
-      const mat = matOf(d), snap = lHist[d], rng = 'hari ke-' + hp + ' sampai ' + (hp + 3), pre = 'Data hari ke-' + d + (isCur ? '. ' : ' (hari lalu). ');
+      const mat = matOf(d), snap = lHist[d], rng = 'hari ke-' + hp + ' sampai ' + (hp + 3), pre = 'Data hari ke-' + d + (isCur ? '. ' : d > cur ? ' (hari ke depan, belum ada data). ' : ' (hari lalu). ');
       let preds = null, sub;
       if (isCur && lstmRemote) { preds = lstmRemote; sub = pre + 'Hasil analisis model LSTM untuk ' + rng + '.' }
       else if (isCur && lstmErr) sub = 'Gagal mengambil model LSTM (' + lstmErr + ').';
@@ -2120,9 +2135,9 @@
     }
     function autoLstm() { if (S.lstm && Date.now() - lstmT > 10000) loadLstm() }
     $('lReload').onclick = loadLstm;
-    /* tombol − / + : lihat hari sebelumnya / sesudahnya (maksimal sampai hari ini, hari yang belum terjadi tidak bisa dilihat) */
+    /* tombol − / + : lihat hari sebelumnya / sesudahnya (bisa maju sampai hari panen) */
     $('dayMin').onclick = () => { viewDay = Math.max(1, vd() - 1); renderLstm() };
-    $('dayPlus').onclick = () => { const n = Math.min(curDay(), vd() + 1); viewDay = n >= curDay() ? null : n; renderLstm() };
+    $('dayPlus').onclick = () => { const n = Math.min(S.panen, vd() + 1); viewDay = n === curDay() ? null : n; renderLstm() };
     $('lCards').addEventListener('click', e => {
       const d = e.target.closest('[data-del]'); if (d) { const k = vd(); if (lImgs[k]) lImgs[k][+d.dataset.del] = null; saveImgs(); renderLstm(); return }
       const b = e.target.closest('.vbox'); if (b) { lPick = +b.dataset.i; $('lFile').click() }
