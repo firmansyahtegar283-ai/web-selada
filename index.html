@@ -1687,7 +1687,8 @@
             <div class="btns"><button class="btn bad" id="cnnDel" type="button" hidden>🗑 Hapus Gambar</button><button
                 class="btn alt" id="cnnRemote" type="button">Kirim foto ke model CNN</button></div>
             <label class="hint" for="cDay" style="display:block;margin:10px 0 4px">Foto diambil pada hari ke-</label>
-            <div class="dayctl" style="margin:0"><button class="btn alt" id="cDayMin" type="button" aria-label="Hari sebelumnya">−</button><input id="cDay" type="number" min="1" step="1" style="width:90px"><button class="btn alt" id="cDayPlus" type="button" aria-label="Hari berikutnya">+</button></div>
+            <div class="dayctl" style="margin:0"><button class="btn alt" id="cDayMin" type="button" aria-label="Hari sebelumnya">−</button><input id="cDay" type="number" min="1" step="1" style="width:90px"><button class="btn alt" id="cDayPlus" type="button" aria-label="Hari berikutnya">+</button><button class="btn" id="cDaySave" type="button">💾 Simpan</button><button class="btn alt" id="cDayAuto" type="button" title="Kembali ke otomatis dari tanggal file">Otomatis</button></div>
+            <div class="hint" id="cDayInfo" style="margin:6px 0 0;font-weight:700"></div>
             <p class="hint" style="margin-top:10px" id="cnnDayInfo">-</p>
             <p class="hint" style="margin:0 0 10px">Terisi otomatis dari tanggal file foto, bisa kamu ubah manual. Upload Folder: semua foto JPG/PNG di folder diproses sekaligus, tiap foto masuk ke harinya sendiri (dari tanggal file), prediksi LSTM dihitung per hari. Di HP (tidak bisa pilih folder): ZIP-kan folder fotonya, lalu pilih file .zip lewat tombol Upload Folder / Upload ZIP.</p>
             <p class="hint" style="margin-top:10px" id="cnnMsg">Tanpa model, lebar daun diukur dari hasil segmentasi
@@ -1976,7 +1977,8 @@
       try {
         const [a, b] = await Promise.all([fetch(lsUrl('lstm_riwayat')), fetch(lsUrl('lstm_foto'))]);
         if (!a.ok || !b.ok) throw new Error('HTTP ' + (a.ok ? b.status : a.status));
-        mergeHist(await a.json()); mergeImgs(await b.json()); renderLstm(); restoreCnn(); persistLstm()
+        mergeHist(await a.json()); mergeImgs(await b.json()); renderLstm(); restoreCnn(); persistLstm();
+        try { const r3 = await fetch(lsUrl('lstm_pengaturan')); const o3 = r3.ok ? await r3.json() : null; if (o3 && o3.hariFoto > 0 && !savedDay) { savedDay = +o3.hariFoto; localStorage.setItem('seladaCDaySaved', String(savedDay)); $('cDay').value = savedDay; dayInfo() } } catch (e) { }
       } catch (e) { saveInfo(false, '⚠ Tersimpan di browser saja. Firebase tidak terbaca: ' + e.message) }
     }
     /* tampilkan lagi hasil CNN terakhir (hari paling akhir yang punya foto) setelah halaman dimuat ulang */
@@ -1989,7 +1991,8 @@
     function dayStr(t) { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') }
     function dayOf(t) { const st = S.mulai || startT; if (!st) return 0; return Math.max(1, Math.round((new Date(dayStr(t) + 'T00:00:00') - new Date(st + 'T00:00:00')) / 864e5) + 1) }
     /* curDay = hari terbaru yang sudah ada datanya; vd = hari yang sedang dilihat (1 .. curDay, tidak bisa melewati hari ini) */
-    const curDay = () => { const l = rows[rows.length - 1]; return l ? Math.max(1, dayOf(l.t)) : 1 };
+    /* umur tanaman maksimal = panjang siklus (38 hari) */
+    const curDay = () => { const l = rows[rows.length - 1]; return l ? Math.min(S.panen, Math.max(1, dayOf(l.t))) : 1 };
     const vd = () => Math.min(Math.max(1, viewDay == null ? curDay() : viewDay), curDay());
     const hpOf = () => vd() + 1;
     const matOf = d => lHist[d] && lHist[d].m != null ? lHist[d] : (d === curDay() ? cnnMat : null);
@@ -2056,6 +2059,7 @@
       const man = lImgs[d] || [], sImg = snap && snap.img;
       $('lCards').innerHTML = [0, 1, 2, 3].map(i => {
         const p = preds ? preds[i] : null, own = man[i], im = own || sImg, dd = hp + i;
+        if (dd > S.panen) return `<div class="lcard" style="opacity:.6"><div class="top"><span>HARI KE-${dd} (H+${i + 1})</span><span class="badge">Selesai</span></div><div class="pct" style="font-size:1rem">Di luar siklus</div><div class="vis">Masa tanam berakhir di hari ke-${S.panen}</div></div>`;
         return `<div class="lcard"><div class="top"><span>HARI KE-${dd} (H+${i + 1})</span><span class="badge ${p == null ? '' : 'ok'}">${p == null ? 'Menunggu' : stage(p)}</span></div><div class="pct">${p == null ? '--' : p.toFixed(1)}%<small style="font-size:.7rem;font-weight:600;color:var(--muted);margin-left:6px">Kesiapan Panen</small></div><div class="prog"><i style="width:${p == null ? 0 : p}%"></i></div><div class="vis">Visualisasi Kondisi${own ? '' : sImg ? ' (foto CNN hari ke-' + d + ')' : ''}</div><div class="vbox" data-i="${i}" role="button" tabindex="0" aria-label="Unggah foto hari ke-${dd}">${im ? `<img src="${im}" alt="Foto kondisi hari ke-${dd}">${own ? `<button class="vdel" data-del="${i}" type="button">Hapus</button>` : ''}` : '＋ Unggah foto'}</div></div>`
       }).join('');
       const pm = $('pmState'); if (last) { const on = last.pump; pm.textContent = on ? 'ON (Menyiram)' : 'OFF (Standby)'; pm.className = 'pm-state ' + (on ? 'on' : 'off'); $('pmSub').textContent = 'Otomatisasi Aktif' } else { pm.textContent = '--'; pm.className = 'pm-state'; $('pmSub').textContent = 'Menunggu data' }
@@ -2064,16 +2068,16 @@
     function renderLong() {
       const c = charts.lMat, last = rows[rows.length - 1];
       if (!last && !cnnMat && !Object.keys(lHist).length) { c.data.labels = []; c.data.datasets.forEach(d => d.data = []); c.update(); return }
-      const d = vd(), pd = [0, 1, 2, 3].map(k => d + 1 + k), tot = Math.max(d, pd[3]), labels = Array.from({ length: tot }, (_, i) => 'Hari ' + (i + 1));
+      const d = vd(), pd = [0, 1, 2, 3].map(k => d + 1 + k), tot = Math.max(d, Math.min(pd[3], S.panen)), labels = Array.from({ length: tot }, (_, i) => 'Hari ' + (i + 1));
       const obs = Array(tot).fill(null), fc = Array(tot).fill(null), pr = lstmPreds || pd.map(x => x / S.panen * 100);
       for (let k = 1; k <= d; k++) { const mm = matOf(k); obs[k - 1] = mm ? +mm.m.toFixed(1) : +Math.min(100, k / S.panen * 100).toFixed(1) }
-      fc[d - 1] = obs[d - 1]; pd.forEach((x, j) => { fc[x - 1] = +(+pr[j]).toFixed(1) });
+      fc[d - 1] = obs[d - 1]; pd.forEach((x, j) => { if (x <= S.panen) fc[x - 1] = +(+pr[j]).toFixed(1) });
       c.data.labels = labels; c.data.datasets[0].data = obs; c.data.datasets[1].data = fc; c.update();
       $('lgHint').textContent = 'Tingkat kematangan hari ke-1 sampai ke-' + d + '. Garis putus-putus: prediksi hari ke-' + pd[0] + ' sampai ' + pd[3] + ' dari kartu prediksi di atas.'
     }
     async function loadLstm() {
       const last = rows[rows.length - 1]; if (!last) { renderLstm(); return }
-      const h = dayOf(last.t), mh = matOf(h); lstmT = Date.now();
+      const h = curDay(), mh = matOf(h); lstmT = Date.now();
       if (S.lstm) { try { const j = await (await fetch(S.lstm + (S.lstm.includes('?') ? '&' : '?') + 'hari_data=' + h + '&hari_prediksi=' + [0, 1, 2, 3].map(k => h + 1 + k).join(',') + (mh ? '&kematangan_cnn=' + mh.m.toFixed(1) : ''))).json(); if (!Array.isArray(j.prediksi) || j.prediksi.length !== 4) throw new Error('respons harus berisi prediksi berupa 4 angka'); lstmRemote = j.prediksi.map(Number); lstmDay = h; lstmErr = '' } catch (e) { lstmRemote = null; lstmErr = e.message } }
       renderLstm()
     }
@@ -2410,7 +2414,15 @@
     /* hari foto: bisa diganti-ganti (ketik, tombol − / +) dan tetap tersimpan setelah refresh */
     const cdSet = v => { $('cDay').value = v; try { localStorage.setItem('seladaCDay', String(v)) } catch (e) { } };
     const setLast = d => { lastSingleDay = d; try { d == null ? localStorage.removeItem('seladaCLast') : localStorage.setItem('seladaCLast', String(d)) } catch (e) { } };
-    try { const v = localStorage.getItem('seladaCDay'); if (v) $('cDay').value = v; const l = +localStorage.getItem('seladaCLast'); if (l) lastSingleDay = l } catch (e) { }
+    /* hari foto yang DISIMPAN: tetap sama setelah refresh dan tidak ditimpa tanggal file */
+    let savedDay = null; try { const v = +localStorage.getItem('seladaCDaySaved'); if (v > 0) savedDay = v } catch (e) { }
+    function dayInfo() {
+      const el = $('cDayInfo'), v = Math.round(+$('cDay').value) || 0;
+      if (savedDay && v === savedDay) { el.textContent = '✔ Tersimpan permanen: hari ke-' + savedDay + ' (tetap setelah refresh)'; el.style.color = 'var(--ok)' }
+      else if (savedDay) { el.textContent = '● Belum disimpan. Yang tersimpan sekarang: hari ke-' + savedDay + '. Tekan Simpan.'; el.style.color = 'var(--warn)' }
+      else { el.textContent = '● Belum disimpan. Tekan Simpan agar hari ini tetap setelah refresh (sekarang otomatis dari tanggal file).'; el.style.color = 'var(--warn)' }
+    }
+    try { const v = localStorage.getItem('seladaCDay'); if (savedDay) $('cDay').value = savedDay; else if (v) $('cDay').value = v; const l = +localStorage.getItem('seladaCLast'); if (l) lastSingleDay = l } catch (e) { }
     const pickDay = () => Math.min(curDay(), Math.max(1, Math.round(+$('cDay').value) || vd()));
     function runSingle(f, quiet) {
       const day = pickDay(); cdSet(day); const img = new Image();
@@ -2433,7 +2445,7 @@
     }
     $('cFile').onchange = e => {
       const f = e.target.files[0]; if (!f) return; cnnFile = f; $('cnnDel').hidden = false; $('cnnNote').hidden = true;
-      cdSet(fileDay(f)); setLast(null); runSingle(f)
+      cdSet(savedDay || fileDay(f)); setLast(null); runSingle(f)
     };
     $('cDay').onchange = () => {
       if (!rows.length) { note('bad', 'Data sensor belum dimuat', 'Tunggu sampai data Monitoring muncul (Terhubung ke Firebase), lalu ubah hari foto.'); const sv = +localStorage.getItem('seladaCDay'); if (sv) $('cDay').value = sv; return }
@@ -2453,6 +2465,19 @@
     };
     const stepDay = n => { $('cDay').value = Math.max(1, (Math.round(+$('cDay').value) || vd()) + n); $('cDay').onchange() };
     $('cDayMin').onclick = () => stepDay(-1); $('cDayPlus').onclick = () => stepDay(1);
+    $('cDay').addEventListener('input', dayInfo);
+    $('cDaySave').onclick = async () => {
+      const v = Math.round(+$('cDay').value); if (!(v >= 1)) { note('bad', 'Hari belum diisi', 'Isi hari foto dulu (mis. 4), lalu tekan Simpan.'); return }
+      cdSet(v); savedDay = v; try { localStorage.setItem('seladaCDaySaved', String(v)) } catch (e) { }
+      dayInfo(); let cloud = !S.demo; if (cloud) { try { await fbPut('lstm_pengaturan', { hariFoto: v }) } catch (e) { cloud = false } }
+      note('ok', 'Hari foto disimpan', 'Hari ke-' + v + ' tersimpan permanen' + (S.demo ? ' di browser.' : cloud ? ' (browser + Firebase), tidak berubah saat refresh.' : ' di browser (Firebase gagal).'))
+    };
+    $('cDayAuto').onclick = async () => {
+      savedDay = null; try { localStorage.removeItem('seladaCDaySaved') } catch (e) { }
+      if (!S.demo) { try { await fbPut('lstm_pengaturan', {}) } catch (e) { } }
+      dayInfo(); note('ok', 'Kembali otomatis', 'Hari foto diisi otomatis dari tanggal file saat upload.')
+    };
+    dayInfo();
     /* Upload Folder: semua foto diproses berurutan, tiap foto masuk ke hari sesuai tanggal file */
     const isMob = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1 || matchMedia('(pointer:coarse)').matches;
     $('cFolderBtn').onclick = () => (isMob ? $('cFiles') : $('cFolder')).click(); /* HP tidak bisa memilih folder, jadi pilih banyak foto sekaligus */
@@ -2502,7 +2527,7 @@
       }
       if (ok > 1) rescaleAll();
       cnnFile = null; setLast(null); $('cnnDel').hidden = true;
-      if (maxD) { cdSet(maxD); setLast(maxD); viewDay = maxD >= curDay() ? null : maxD; renderLstm() }
+      if (maxD) { if (!savedDay) cdSet(maxD); setLast(maxD); viewDay = maxD >= curDay() ? null : maxD; renderLstm() }
       $('cnnMsg').textContent = 'Folder selesai diproses: ' + ok + ' foto berhasil, ' + skip + ' dilewati.';
       if (ok) note('ok', 'Folder diproses', ok + ' foto tersimpan untuk ' + dset.size + ' hari berbeda (hari terakhir: ke-' + maxD + ').' + (skip ? ' ' + skip + ' foto DITOLAK karena bukan selada/tidak terbaca: ' + tolak.slice(0, 5).join(', ') + (tolak.length > 5 ? ', dst.' : '') + '.' : '') + ' Kalau beberapa foto jatuh di hari yang sama, foto terbaru yang dipakai.');
       else note('bad', 'Semua foto ditolak', 'Tidak ada foto selada di folder ini (' + skip + ' foto bukan selada/tidak terbaca), jadi tidak ada yang disimpan.')
