@@ -1615,10 +1615,260 @@
       background: var(--accent);
       color: var(--accent-ink)
     }
+
+    /* ===== AUTH & LOGIN SCREEN ===== */
+    body.auth-locked .side,
+    body.auth-locked .scrim,
+    body.auth-locked .wrap {
+      display: none !important;
+    }
+
+    .login-screen {
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(139, 212, 80, 0.14), transparent 42%),
+        radial-gradient(circle at 85% 85%, rgba(14, 59, 54, 0.25), transparent 48%),
+        var(--bg);
+    }
+
+    .login-screen[hidden] {
+      display: none !important;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 410px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 30px 26px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22);
+    }
+
+    .login-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .login-logo {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: var(--side);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      font-size: 1.55rem;
+      flex-shrink: 0;
+    }
+
+    .login-head h2 {
+      margin: 0;
+      font-size: 1.18rem;
+      line-height: 1.25;
+    }
+
+    .login-head p {
+      margin: 2px 0 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .login-desc {
+      margin: 0 0 18px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .login-field {
+      margin-bottom: 14px;
+    }
+
+    .login-field label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--ink);
+    }
+
+    .login-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .login-field input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 0.92rem;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .login-field input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(139, 212, 80, 0.2);
+    }
+
+    .login-pass-toggle {
+      position: absolute;
+      right: 8px;
+      background: none;
+      border: 0;
+      cursor: pointer;
+      padding: 4px 6px;
+      font-size: 0.95rem;
+      color: var(--muted);
+      border-radius: 8px;
+    }
+
+    .login-pass-toggle:hover {
+      color: var(--ink);
+      background: rgba(128, 128, 128, 0.12);
+    }
+
+    .login-err {
+      margin: 0 0 14px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(214, 69, 69, 0.45);
+      background: rgba(214, 69, 69, 0.12);
+      color: var(--bad);
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    .login-submit {
+      width: 100%;
+      padding: 11px 16px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 800;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: filter 0.15s, transform 0.1s;
+    }
+
+    .login-submit:hover {
+      filter: brightness(1.05);
+    }
+
+    .login-submit:active {
+      transform: scale(0.99);
+    }
+
+    .login-foot {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      font-size: 0.76rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .role-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      padding: 5px 11px;
+      border-radius: 99px;
+      border: 1px solid var(--line);
+      white-space: nowrap;
+    }
+
+    .role-badge.admin {
+      background: rgba(139, 212, 80, 0.16);
+      color: var(--ok);
+      border-color: rgba(47, 158, 91, 0.35);
+    }
+
+    .role-badge.user {
+      background: rgba(47, 127, 209, 0.14);
+      color: var(--hum);
+      border-color: rgba(47, 127, 209, 0.35);
+    }
+
+    .btn-logout {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border-radius: 99px;
+      border: 1px solid rgba(214, 69, 69, 0.4);
+      background: rgba(214, 69, 69, 0.12);
+      color: var(--bad);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+
+    .btn-logout:hover {
+      background: rgba(214, 69, 69, 0.22);
+    }
+
+    @media (max-width: 640px) {
+      .bar {
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 10px 14px;
+      }
+
+      .bar h1 {
+        min-width: 120px;
+      }
+    }
   </style>
 </head>
 
-<body>
+<body class="auth-locked">
+  <!-- LOGIN SCREEN -->
+  <section class="login-screen" id="loginScreen" aria-label="Halaman Login">
+    <div class="login-card">
+      <div class="login-head">
+        <div class="login-logo">🥬</div>
+        <div>
+          <h2>Smart Farming Selada</h2>
+          <p>Selada Keriting · Kelompok 7</p>
+        </div>
+      </div>
+      <p class="login-desc">Silakan login terlebih dahulu untuk mengakses dashboard monitoring, kamera ESP32-CAM, dan
+        prediksi CNN &amp; LSTM.</p>
+      <form id="loginForm" autocomplete="off">
+        <div class="login-field">
+          <label for="loginUser">Username</label>
+          <input id="loginUser" type="text" placeholder="Masukkan username" autocomplete="username" required>
+        </div>
+        <div class="login-field">
+          <label for="loginPass">Password</label>
+          <div class="login-input-wrap">
+            <input id="loginPass" type="password" placeholder="Masukkan password" autocomplete="current-password"
+              required style="padding-right:38px">
+            <button type="button" class="login-pass-toggle" id="loginPassToggle"
+              aria-label="Tampilkan atau sembunyikan password">👁️</button>
+          </div>
+        </div>
+        <div class="login-err" id="loginErr" role="alert" hidden></div>
+        <button type="submit" class="login-submit" id="loginBtn">Masuk</button>
+      </form>
+      <div class="login-foot">Sistem Autentikasi &amp; Hak Akses · Smart Farming Selada</div>
+    </div>
+  </section>
   <aside class="side" id="side">
     <div class="brand"><span class="lg">🥬</span>
       <div><b>Smart Farming</b><small>Selada Keriting · Kelompok 7</small></div>
@@ -1644,6 +1894,8 @@
       <div class="pill" title="Status koneksi Firebase"><span class="dot" id="fbDot"></span><span id="fbTxt">Menunggu
           data</span></div>
       <div class="pill" id="clock">--:--:--</div>
+      <span class="role-badge" id="roleBadge" title="Akun aktif"></span>
+      <button class="btn-logout" id="btnLogout" type="button" title="Keluar dari akun">🚪 Logout</button>
     </header>
     <main>
 
@@ -1773,7 +2025,7 @@
                     <th>Kelembapan Tanah</th>
                     <th>Kondisi Tanah</th>
                     <th>Status Pompa</th>
-                    <th>Aksi Hapus</th>
+                    <th id="rwActionTh">Aksi Hapus</th>
                   </tr>
                 </thead>
                 <tbody id="tb"></tbody>
@@ -1825,7 +2077,7 @@
               <button class="btn" id="camConnect" type="button">🔌 Connect</button><button class="btn alt" id="camOff"
                 type="button">Putuskan</button><button class="btn alt" id="camFull" type="button">⛶ Layar Penuh</button>
             </div>
-            <div class="cbar" style="margin-top:10px">
+            <div class="cbar" id="pinBar" style="margin-top:10px">
               <span class="bl">🔒 PIN:</span>
               <input id="pinIn" type="password" inputmode="numeric" maxlength="8" class="mono" style="width:170px"
                 autocomplete="off" placeholder="Buat PIN (4-8 angka)">
@@ -2180,6 +2432,147 @@
     (function () { const r = document.documentElement; S.theme === 'auto' ? r.removeAttribute('data-theme') : r.setAttribute('data-theme', S.theme) })();
     let rows = [], tblRows = [], seen = new Set(), alerts = [], lastState = '', unread = 0, timer = null, demoT = 26, demoS = 70, charts = {};
     const TITLES = { ringkasan: 'Monitoring', grafik: 'Grafik sensor', kamera: 'Kamera ESP32-CAM', pompa: 'CNN & LSTM', history: 'History' };
+
+    /* ===== AUTENTIKASI & HAK AKSES (ROLE) ===== */
+    const AUTH_KEY = 'seladaAuth';
+    const AUTH_ACCOUNTS = [
+      { username: 'kelompok7', password: 'seladakeriting', role: 'super_admin', label: 'Super Admin' },
+      { username: 'tujuhselada', password: '12345', role: 'user', label: 'User' }
+    ];
+    let currentUser = null;
+    const isAuthenticated = () => !!(currentUser && (currentUser.role === 'super_admin' || currentUser.role === 'user'));
+    const isSuperAdmin = () => !!(currentUser && currentUser.role === 'super_admin');
+    function requireAdmin(actionDesc) {
+      if (isSuperAdmin()) return true;
+      const msg = isAuthenticated()
+        ? 'Akun User tidak memiliki hak akses untuk ' + (actionDesc || 'mengedit atau menghapus data') + '.'
+        : 'Silakan login terlebih dahulu.';
+      if (typeof toast === 'function') toast('bad', 'Akses Ditolak', msg);
+      return false;
+    }
+    function loadSavedAuth() {
+      try {
+        const raw = localStorage.getItem(AUTH_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return null;
+        const acc = AUTH_ACCOUNTS.find(a => a.username === parsed.username && a.role === parsed.role);
+        return acc ? { username: acc.username, role: acc.role, label: acc.label } : null;
+      } catch (e) {
+        return null;
+      }
+    }
+    function saveAuth(acc) {
+      try {
+        localStorage.setItem(AUTH_KEY, JSON.stringify({ username: acc.username, role: acc.role, loginAt: Date.now() }));
+      } catch (e) { }
+    }
+    function clearAuth() {
+      try { localStorage.removeItem(AUTH_KEY); } catch (e) { }
+    }
+    function applyRoleUI() {
+      const admin = isSuperAdmin();
+      const clock = $('clock');
+      if (clock) {
+        clock.hidden = !admin;
+        clock.style.display = admin ? '' : 'none';
+      }
+      const rb = $('roleBadge');
+      if (rb) {
+        if (currentUser && admin) {
+          rb.hidden = false;
+          rb.style.display = '';
+          rb.textContent = '🛡️ Super Admin';
+          rb.className = 'role-badge admin';
+          rb.title = 'Aktif: ' + currentUser.username + ' (Super Admin)';
+        } else {
+          rb.hidden = true;
+          rb.style.display = 'none';
+          rb.textContent = '';
+          rb.className = 'role-badge';
+        }
+      }
+      if ($('rwActionTh')) $('rwActionTh').hidden = !admin;
+      ['btnClear', 'hDel', 'cnnBrainReset', 'cnnCmpReset', 'lstmReset', 'cDayMin', 'cDayPlus', 'cDaySave', 'cDayAuto', 'fovApply'].forEach(id => {
+        const el = $(id);
+        if (el) { el.hidden = !admin; el.disabled = !admin; }
+      });
+      if ($('cDay')) $('cDay').disabled = !admin;
+      if ($('fovIn')) $('fovIn').disabled = !admin;
+      if ($('cnnDel')) {
+        $('cnnDel').disabled = !admin;
+        if (!admin) $('cnnDel').hidden = true;
+      }
+      if ($('pinBar')) $('pinBar').hidden = !admin;
+      if ($('pinMsg')) $('pinMsg').hidden = !admin;
+      if ($('camIpDef')) { $('camIpDef').hidden = !admin; $('camIpDef').disabled = !admin; }
+      if (!admin) {
+        ['camIpIn', 'camPortIn', 'camPathIn'].forEach(id => { if ($(id)) $(id).disabled = true; });
+      } else if (typeof pinUI === 'function') {
+        pinUI();
+      }
+    }
+    function showAuthView(loggedIn) {
+      const loginEl = $('loginScreen');
+      if (loggedIn) {
+        document.body.classList.remove('auth-locked');
+        if (loginEl) loginEl.hidden = true;
+        applyRoleUI();
+        if (typeof renderRiwayat === 'function') renderRiwayat();
+        if (typeof renderLstm === 'function') renderLstm();
+        setTimeout(() => Object.values(charts).forEach(c => { try { c.resize(); } catch (e) { } }), 80);
+      } else {
+        document.body.classList.add('auth-locked');
+        if (loginEl) loginEl.hidden = false;
+        if ($('loginErr')) $('loginErr').hidden = true;
+        if ($('loginPass')) $('loginPass').value = '';
+        applyRoleUI();
+        setTimeout(() => { if ($('loginUser')) $('loginUser').focus(); }, 50);
+      }
+    }
+    function doLogout() {
+      currentUser = null;
+      clearAuth();
+      showAuthView(false);
+    }
+    (function initAuthHandlers() {
+      currentUser = loadSavedAuth();
+      if ($('loginPassToggle') && $('loginPass')) {
+        $('loginPassToggle').onclick = () => {
+          const inp = $('loginPass');
+          const show = inp.type === 'password';
+          inp.type = show ? 'text' : 'password';
+          $('loginPassToggle').textContent = show ? '🙈' : '👁️';
+        };
+      }
+      if ($('loginForm')) {
+        $('loginForm').onsubmit = e => {
+          e.preventDefault();
+          const u = ($('loginUser').value || '').trim();
+          const p = $('loginPass').value || '';
+          const errEl = $('loginErr');
+          if (!u || !p) {
+            errEl.textContent = 'Username dan password wajib diisi!';
+            errEl.hidden = false;
+            return;
+          }
+          const acc = AUTH_ACCOUNTS.find(a => a.username === u && a.password === p);
+          if (!acc) {
+            errEl.textContent = 'Username atau password salah!';
+            errEl.hidden = false;
+            $('loginPass').value = '';
+            $('loginPass').focus();
+            return;
+          }
+          errEl.hidden = true;
+          currentUser = { username: acc.username, role: acc.role, label: acc.label };
+          saveAuth(acc);
+          showAuthView(true);
+          if (typeof toast === 'function') toast('ok', 'Login berhasil', 'Selamat datang, ' + acc.username + ' (' + acc.label + ').');
+        };
+      }
+      if ($('btnLogout')) $('btnLogout').onclick = doLogout;
+    })();
 
     /* navigasi + hamburger */
     function go(p) {
@@ -2805,7 +3198,7 @@
         const sEst = calc && calc.soil ? calc.soil[i] : null;
         const tEst = calc && calc.temp ? calc.temp[i] : null;
         lastLstmTable.push({ dd, hPlus: i + 1, p, wEst, sEst, tEst, stage: p == null ? '-' : stage(p), img: im });
-        return `<div class="lcard"><div class="top"><span>HARI KE-${dd} (H+${i + 1})</span><span class="badge ${p == null ? '' : 'ok'}">${p == null ? 'Menunggu' : stage(p)}</span></div><div class="pct">${p == null ? '--' : p.toFixed(1)}%<small style="font-size:.7rem;font-weight:600;color:var(--muted);margin-left:6px">Kesiapan Panen</small></div><div class="prog"><i style="width:${p == null ? 0 : p}%"></i></div><div class="vis">${dd > S.panen ? 'Setelah siklus ' + S.panen + ' hari · ' : ''}Visualisasi Kondisi${own ? '' : memImg ? ' (memori CNN hari ke-' + memImgDay + ')' : ''}</div><div class="vbox" data-i="${i}" role="button" tabindex="0" aria-label="Unggah foto hari ke-${dd}">${im ? `<img src="${im}" alt="Foto kondisi hari ke-${dd}">${own ? `<button class="vdel" data-del="${i}" type="button">Hapus</button>` : ''}` : '＋ Unggah foto'}</div><div class="lmeta"><div><span>💧 Kelembapan Tanah:</span><b>${sEst != null ? sEst + ' %' : '--'}</b></div><div><span>🌡️ Suhu Udara:</span><b>${tEst != null ? tEst + ' °C' : '--'}</b></div><div><span>📐 Est. Lebar Daun:</span><b>${wEst != null ? wEst.toFixed(2) + ' cm' : '--'}</b></div></div>${im ? `<button class="btn alt vzoom" data-zoom="${i}" type="button">🔍 Perbesar Visualisasi</button>` : ''}</div>`
+        return `<div class="lcard"><div class="top"><span>HARI KE-${dd} (H+${i + 1})</span><span class="badge ${p == null ? '' : 'ok'}">${p == null ? 'Menunggu' : stage(p)}</span></div><div class="pct">${p == null ? '--' : p.toFixed(1)}%<small style="font-size:.7rem;font-weight:600;color:var(--muted);margin-left:6px">Kesiapan Panen</small></div><div class="prog"><i style="width:${p == null ? 0 : p}%"></i></div><div class="vis">${dd > S.panen ? 'Setelah siklus ' + S.panen + ' hari · ' : ''}Visualisasi Kondisi${own ? '' : memImg ? ' (memori CNN hari ke-' + memImgDay + ')' : ''}</div><div class="vbox" data-i="${i}" role="button" tabindex="0" aria-label="Unggah foto hari ke-${dd}">${im ? `<img src="${im}" alt="Foto kondisi hari ke-${dd}">${own && isSuperAdmin() ? `<button class="vdel" data-del="${i}" type="button">Hapus</button>` : ''}` : '＋ Unggah foto'}</div><div class="lmeta"><div><span>💧 Kelembapan Tanah:</span><b>${sEst != null ? sEst + ' %' : '--'}</b></div><div><span>🌡️ Suhu Udara:</span><b>${tEst != null ? tEst + ' °C' : '--'}</b></div><div><span>📐 Est. Lebar Daun:</span><b>${wEst != null ? wEst.toFixed(2) + ' cm' : '--'}</b></div></div>${im ? `<button class="btn alt vzoom" data-zoom="${i}" type="button">🔍 Perbesar Visualisasi</button>` : ''}</div>`
       }).join('');
       const pm = $('pmState');
       if (rd) { const on = rd.pump; pm.textContent = on ? 'ON (Menyiram)' : 'OFF (Standby)'; pm.className = 'pm-state ' + (on ? 'on' : 'off'); $('pmSub').textContent = 'Otomatisasi Aktif' }
@@ -2893,10 +3286,10 @@
         }
         return;
       }
-      const d = e.target.closest('[data-del]'); if (d) { const k = vd(); if (lImgs[k]) lImgs[k][+d.dataset.del] = null; saveImgs(); renderLstm(); return }
-      const b = e.target.closest('.vbox'); if (b) { lPick = +b.dataset.i; $('lFile').click() }
+      const d = e.target.closest('[data-del]'); if (d) { if (!requireAdmin('menghapus foto')) return; const k = vd(); if (lImgs[k]) lImgs[k][+d.dataset.del] = null; saveImgs(); renderLstm(); return }
+      const b = e.target.closest('.vbox'); if (b) { const idx = +b.dataset.i, k = vd(); if (lImgs[k] && lImgs[k][idx] && !isSuperAdmin()) { requireAdmin('mengubah foto yang sudah ada'); return } lPick = idx; $('lFile').click() }
     });
-    $('lCards').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('vbox')) { e.preventDefault(); lPick = +e.target.dataset.i; $('lFile').click() } });
+    $('lCards').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('vbox')) { e.preventDefault(); const idx = +e.target.dataset.i, k = vd(); if (lImgs[k] && lImgs[k][idx] && !isSuperAdmin()) { requireAdmin('mengubah foto yang sudah ada'); return } lPick = idx; $('lFile').click() } });
     $('lFile').onchange = e => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return; const img = new Image(), k = vd();
       img.onload = () => {
@@ -2915,9 +3308,9 @@
       const keys = [...cnt.keys()]; $('rwTotal').textContent = 'Total: ' + sorted.length + ' Data';
       let sel = rwPage; if (sel !== 'all' && !cnt.has(sel)) sel = keys.length ? keys[keys.length - 1] : 'all';
       $('rwPages').innerHTML = keys.map(k => `<button type="button" class="rwchip${k === sel ? ' on' : ''}" data-d="${k}">${rwLbl(k)} (${cnt.get(k)})</button>`).join('') + `<button type="button" class="rwchip${sel === 'all' ? ' on' : ''}" data-d="all">Semua (${sorted.length})</button>`;
-      if (!sorted.length) { tb.innerHTML = '<tr><td colspan="8" class="empty">Belum ada data. Tekan tombol "Ambil Data" untuk memuat dari Firebase.</td></tr>'; return }
+      if (!sorted.length) { tb.innerHTML = '<tr><td colspan="' + (isSuperAdmin() ? 8 : 7) + '" class="empty">Belum ada data. Tekan tombol "Ambil Data" untuk memuat dari Firebase.</td></tr>'; return }
       const list = sel === 'all' ? sorted : sorted.filter(r => dayStr(r.t) === sel);
-      tb.innerHTML = list.map((r, i) => `<tr><td class="t4">${i + 1}</td><td>${new Date(r.t).toLocaleString('id-ID')}</td><td class="t1">${r.temp} °C</td><td class="t2">${r.hum} %</td><td class="t3">${r.soil} %</td><td><span class="rwk ${String(r.status).toLowerCase()}">${esc(r.status)}</span></td><td class="t4">${r.pump ? 'ON (Menyiram)' : 'OFF (Standby)'}</td><td><button class="btn rdel" data-id="${esc(r.id)}" type="button" style="padding:6px 14px;font-size:.78rem">🗑 Hapus</button></td></tr>`).join('')
+      tb.innerHTML = list.map((r, i) => `<tr><td class="t4">${i + 1}</td><td>${new Date(r.t).toLocaleString('id-ID')}</td><td class="t1">${r.temp} °C</td><td class="t2">${r.hum} %</td><td class="t3">${r.soil} %</td><td><span class="rwk ${String(r.status).toLowerCase()}">${esc(r.status)}</span></td><td class="t4">${r.pump ? 'ON (Menyiram)' : 'OFF (Standby)'}</td>${isSuperAdmin() ? `<td><button class="btn rdel" data-id="${esc(r.id)}" type="button" style="padding:6px 14px;font-size:.78rem">🗑 Hapus</button></td>` : ''}</tr>`).join('')
     }
     $('rwPages').addEventListener('click', e => { const b = e.target.closest('.rwchip'); if (!b) return; rwPage = b.dataset.d; renderRiwayat() });
     function renderTable() { renderHistory(); renderRiwayat() }
@@ -3003,6 +3396,7 @@
 
     /* hapus data dari tabel Riwayat data (dan dari Firebase) */
     async function hapusRiwayat(ids, semua) {
+      if (!requireAdmin('menghapus data riwayat')) return;
       const items = semua ? tblRows.slice() : tblRows.filter(r => ids.includes(r.id));
       if (!semua && !items.length) return;
       const msg = semua ? 'Hapus SEMUA data sensor di Firebase secara permanen?' : 'Hapus data ini dari Firebase secara permanen?';
@@ -3067,7 +3461,7 @@
       if (canEdit()) patchCfg({ ip: h, sp, sPath: path }).catch(() => cmsg('IP tersimpan di browser ini, tapi gagal dikirim ke Firebase (cek rules database).'))
     }
     $('camConnect').onclick = () => {
-      if (!canEdit()) { camInfo(); startStream(); cmsg('Terkunci: memakai IP tersimpan (' + S.cam + '). Masukkan PIN untuk menggantinya.'); return }
+      if (!isSuperAdmin() || !canEdit()) { camInfo(); startStream(); cmsg(!isSuperAdmin() ? 'Mode User: memakai IP tersimpan (' + S.cam + '). Hanya Super Admin yang dapat mengubah IP.' : 'Terkunci: memakai IP tersimpan (' + S.cam + '). Masukkan PIN untuk menggantinya.'); return }
       const bad = t => void ($('camMsg').textContent = t);
       let h = $('camIpIn').value.trim(), sp = $('camPortIn').value.trim(), path = $('camPathIn').value.trim();
       if (/^https?:\/\//i.test(h)) { try { const u = new URL(h); h = u.hostname; if (u.port) sp = u.port; if (u.pathname && u.pathname !== '/') path = u.pathname + u.search } catch (e) { return bad('URL tidak valid.') } }
@@ -3079,7 +3473,7 @@
       path = path || DEF.sPath; if (path[0] !== '/') path = '/' + path;
       connectCam(h, +sp, path, 'Menyambungkan ke ' + h + ':' + sp + path + '...')
     };
-    $('camIpDef').onclick = () => { if (!canEdit()) return cmsg('Terkunci. Masukkan PIN dulu.'); connectCam(DEF.cam, DEF.sp, DEF.sPath, 'Pengaturan kamera dikembalikan ke default (' + DEF.cam + ').') };
+    $('camIpDef').onclick = () => { if (!requireAdmin('mengubah pengaturan kamera')) return; if (!canEdit()) return cmsg('Terkunci. Masukkan PIN dulu.'); connectCam(DEF.cam, DEF.sp, DEF.sPath, 'Pengaturan kamera dikembalikan ke default (' + DEF.cam + ').') };
     ['camIpIn', 'camPortIn', 'camPathIn'].forEach(id => $(id).onkeydown = e => { if (e.key === 'Enter') $('camConnect').click() });
 
     /* CNN: segmentasi warna, lebar daun, deteksi hama & penyakit */
@@ -3437,13 +3831,14 @@
     $('cFile').onchange = e => {
       const files = [...(e.target.files || [])]; if (!files.length) return;
       if (files.length > 1) { runFolder({ target: { files, value: '' } }, false); e.target.value = ''; return; }
-      const f = files[0]; cnnFile = f; $('cnnDel').hidden = false; $('cnnNote').hidden = true;
+      const f = files[0]; cnnFile = f; $('cnnDel').hidden = !isSuperAdmin(); $('cnnNote').hidden = true;
       if (f.lastModified) syncStartAnchor(f.lastModified);
       /* otomatis ikuti tanggal pengambilan foto (lastModified) berdasarkan tanggal awal data (Hari ke-12), kecuali user kunci manual lewat Simpan */
       cdSet(savedDay || fileDay(f));
       setLast(null); runSingle(f)
     };
     $('cDay').onchange = () => {
+      if (!requireAdmin('mengubah hari foto')) { cdSet(vd()); return; }
       const nd = pickDay(); cdSet(nd);
       if (cnnFile) { runSingle(cnnFile, true); return }
       const od = lastSingleDay, e = od != null ? lHist[od] : null;
@@ -3458,10 +3853,11 @@
       viewDay = nd === curDay() ? null : nd;
       renderLstm(); showDayCnn(nd);
     };
-    const stepDay = n => { $('cDay').value = Math.max(1, (Math.round(+$('cDay').value) || vd()) + n); $('cDay').onchange() };
+    const stepDay = n => { if (!requireAdmin('mengubah hari foto')) return; $('cDay').value = Math.max(1, (Math.round(+$('cDay').value) || vd()) + n); $('cDay').onchange() };
     $('cDayMin').onclick = () => stepDay(-1); $('cDayPlus').onclick = () => stepDay(1);
     $('cDay').addEventListener('input', dayInfo);
     $('cDaySave').onclick = async () => {
+      if (!requireAdmin('menyimpan perubahan hari foto')) return;
       const v = Math.min(totDays(), Math.max(1, Math.round(+$('cDay').value) || 0)); if (!(v >= 1)) { note('bad', 'Hari belum diisi', 'Isi hari foto dulu (mis. 4), lalu tekan Simpan.'); return }
       if (lastSingleDay != null && lastSingleDay !== v && lHist[lastSingleDay] && lHist[lastSingleDay].m != null) {
         const od = lastSingleDay, e = lHist[od];
@@ -3489,6 +3885,7 @@
       note('ok', 'Hari foto disimpan permanen', 'Hari ke-' + v + ' beserta foto & hasil CNN/LSTM tersimpan permanen' + (S.demo ? ' di browser.' : cloudOk ? ' (browser + Firebase), tetap tersimpan setelah refresh.' : ' di browser.'))
     };
     $('cDayAuto').onclick = async () => {
+      if (!requireAdmin('mengubah pengaturan hari foto')) return;
       savedDay = null; try { localStorage.removeItem('seladaCDaySaved') } catch (e) { }
       if (!S.demo) { try { await fbPut('lstm_pengaturan', pengaturan()) } catch (e) { } }
       dayInfo(); note('ok', 'Kembali otomatis', 'Hari foto diisi otomatis dari tanggal file saat upload.')
@@ -3596,6 +3993,7 @@
     };
     $('cFolder').onchange = e => runFolder(e, true); $('cFiles').onchange = e => runFolder(e, false);
     $('cnnDel').onclick = () => {
+      if (!requireAdmin('menghapus gambar')) return;
       cnnFile = null; $('cFile').value = ''; $('cnnImgs').hidden = true; $('cnnLeg').hidden = true;
       $('cnnNote').hidden = true; $('cnnDel').hidden = true; cnnReset('Foto dihapus. Unggah foto daun selada untuk memulai lagi.'); clearCnnMat()
     };
@@ -3644,9 +4042,10 @@
     /* riwayat */
     $('range').onchange = refresh; $('btnReload').onclick = loadAll;
     function clearView() {
+      if (!requireAdmin('menghapus riwayat data')) return;
       rows = []; tblRows = []; saveTbl(); $('tbInfo').textContent = 'Tabel terisi saat "Ambil Data" ditekan atau mode Auto 10m menyala. Data tersimpan permanen (browser + Firebase).'; renderTable();['mSuhu', 'mHum', 'mSoil', 'all', 'dht', 'soil'].forEach(k => { charts[k].data.labels = []; charts[k].data.datasets.forEach(d => d.data = []); charts[k].update() })
     }
-    $('btnClear').onclick = () => { if (tblRows.length && !confirm('Hapus semua riwayat data yang tersimpan di tabel?')) return; clearView() };
+    $('btnClear').onclick = () => { if (!requireAdmin('menghapus riwayat data')) return; if (tblRows.length && !confirm('Hapus semua riwayat data yang tersimpan di tabel?')) return; clearView() };
     $('btnCsv').onclick = () => {
       if (!tblRows.length) { toast('bad', 'Tabel kosong', 'Tekan "Ambil Data" dulu sebelum mengunduh Excel.'); return }
       const sorted = tblRows.slice().sort((a, b) => a.t - b.t), tr = sorted.map((r, i) => `<tr><td>${i + 1}</td><td>${rwLbl(dayStr(r.t))}</td><td>${new Date(r.t).toLocaleString('id-ID')}</td><td>${r.ambil ? new Date(r.ambil).toLocaleString('id-ID') : ''}</td><td>${r.temp}</td><td>${r.hum}</td><td>${r.soil}</td><td>${esc(r.status)}</td><td>${r.pump ? 'ON (Menyiram)' : 'OFF (Standby)'}</td></tr>`).join('');
@@ -3691,8 +4090,8 @@
       if (!r.ok) throw new Error('HTTP ' + r.status)
     }
     function pinUI() {
-      const st = pin.state, ed = canEdit();
-      ['camIpIn', 'camPortIn', 'camPathIn', 'camIpDef'].forEach(i => $(i).disabled = !ed);
+      const st = pin.state, ed = isSuperAdmin() && canEdit();
+      ['camIpIn', 'camPortIn', 'camPathIn', 'camIpDef'].forEach(i => { if ($(i)) $(i).disabled = !ed; });
       $('pinLock').hidden = !(st === 'set' && unlocked);
       $('pinIn').hidden = st === 'error';
       $('pinBtn').disabled = st === 'loading';
@@ -3713,6 +4112,7 @@
       pinUI()
     }
     $('pinBtn').onclick = async () => {
+      if (!requireAdmin('mengubah PIN kamera')) return;
       const v = $('pinIn').value.trim();
       if (pin.state === 'error') return loadPin();
       if (pin.state === 'set' && !unlocked) {                       /* masukkan PIN */
@@ -3840,11 +4240,13 @@
       a.download = 'history-sensor.csv'; a.click()
     };
     $('hDel').onclick = () => {
+      if (!requireAdmin('menghapus data riwayat')) return;
       if (!confirm('Hapus semua data pada tampilan ini?')) return;
       clearView()
     };
 
     setup(); cardInfo(); camInfo(); theme(); loadTbl(); loadLstmStore(); renderTable(); renderLstm(); restart(); baseline(); loadPin();
+    showAuthView(isAuthenticated());
   </script>
 
   <script>
@@ -3938,6 +4340,7 @@
     renderCnnComparison();
     if ($('cnnCmpDayFilter')) $('cnnCmpDayFilter').onchange = () => { cnnCmpFilter = $('cnnCmpDayFilter').value; cnnCmpPage = 1; renderCnnComparison(); };
     async function resetAllMemory(onlyCmp) {
+      if (!requireAdmin('mereset data memori CNN & LSTM')) return;
       const msg = onlyCmp ? 'Reset semua data perbandingan foto CNN?' : 'Reset seluruh memori latih CNN & prediksi LSTM (termasuk foto tersimpan)?';
       if (!confirm(msg)) return;
       cnnMemory = []; cnnCmpPage = 1; cnnCmpFilter = 'all';
@@ -3965,6 +4368,7 @@
     if ($('lstmReset')) $('lstmReset').onclick = () => resetAllMemory(false);
     if ($('fovIn')) $('fovIn').value = S.fov;
     function applyFov(nv) {
+      if (!requireAdmin('mengubah kalibrasi FOV kamera')) return;
       if (!(nv >= 1 && nv <= 200)) { toast('bad', 'FOV tidak valid', 'Masukkan lebar bidang kamera antara 1–200 cm.'); return; }
       S.fov = nv;
       saveCfg(o => { if (nv === DEF.fov) delete o.fov; else o.fov = nv; });
