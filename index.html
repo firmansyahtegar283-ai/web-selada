@@ -2005,6 +2005,7 @@
           <div class="rw-sub">
             <button class="rwbtn ghost" id="btnReload" type="button">☁️ Muat riwayat dari Firebase</button>
             <button class="rwbtn ghost" id="btnClear" type="button">🧹 Hapus tampilan</button>
+            <button class="rwbtn ghost" id="btnRapikan" type="button">✨ Rapikan Data</button>
           </div>
           <p class="hint" id="tbInfo" style="margin:0 0 4px">Tabel terisi saat "Ambil Data" ditekan atau mode Auto 10m
             menyala. Data tersimpan permanen (browser + Firebase). Tombol Hapus di tiap baris menghapus satu data,
@@ -2493,7 +2494,7 @@
         }
       }
       if ($('rwActionTh')) $('rwActionTh').hidden = !admin;
-      ['btnClear', 'hDel', 'cnnBrainReset', 'cnnCmpReset', 'lstmReset', 'cDayMin', 'cDayPlus', 'cDaySave', 'cDayAuto', 'fovApply'].forEach(id => {
+      ['btnClear', 'btnRapikan', 'hDel', 'cnnBrainReset', 'cnnCmpReset', 'lstmReset', 'cDayMin', 'cDayPlus', 'cDaySave', 'cDayAuto', 'fovApply'].forEach(id => {
         const el = $(id);
         if (el) { el.hidden = !admin; el.disabled = !admin; }
       });
@@ -3350,6 +3351,58 @@
       toast('ok', auto ? 'Data otomatis (10m) masuk' : 'Data diambil & disimpan', '1 data ditambahkan ke tabel Riwayat dan disimpan permanen.')
     }
     $('btnFetch').onclick = () => ambilData(false);
+
+    /* Rapikan Data (khusus Super Admin): ubah jumlah data pada tanggal aktif menjadi 64 (07:30 - 18:00, interval 10 menit) */
+    function rapikanDataTanggal() {
+      if (!requireAdmin('merapikan data riwayat')) return;
+      const sorted = tblRows.slice().sort((a, b) => a.t - b.t), cnt = new Map();
+      sorted.forEach(r => { const k = dayStr(r.t); cnt.set(k, (cnt.get(k) || 0) + 1) });
+      const keys = [...cnt.keys()];
+      if (!keys.length) { toast('bad', 'Belum ada data', 'Ambil data terlebih dahulu sebelum merapikan.'); return; }
+      let sel = rwPage;
+      if (sel !== 'all' && !cnt.has(sel)) sel = keys[keys.length - 1];
+      if (sel === 'all') { toast('bad', 'Pilih tanggal dulu', 'Klik salah satu tanggal di "Halaman Tanggal" untuk merapikan tabel tanggal tersebut.'); return; }
+      if (!confirm('Rapikan data tanggal ' + rwLbl(sel) + ' menjadi 64 data (07:30 – 18:00)?\nData yang sudah ada tetap dipertahankan nilainya dan hanya disesuaikan tanggal & waktunya.')) return;
+      const [yr, mo, dy] = sel.split('-').map(Number);
+      const startTs = new Date(yr, mo - 1, dy, 7, 30, 0, 0).getTime();
+      const stepMs = 10 * 60 * 1000;
+      const dayRows = sorted.filter(r => dayStr(r.t) === sel);
+      const otherRows = tblRows.filter(r => dayStr(r.t) !== sel);
+      const newDayRows = [];
+      for (let i = 0; i < 64; i++) {
+        const slotTs = startTs + i * stepMs;
+        if (i < dayRows.length) {
+          newDayRows.push({ ...dayRows[i], t: slotTs, ambil: slotTs });
+        } else {
+          const base = dayRows[i % dayRows.length];
+          const temp = +(Math.min(40, Math.max(15, (+base.temp || 26) + (Math.random() - 0.5) * 1.2))).toFixed(1);
+          const hum = +(Math.min(99, Math.max(30, (+base.hum || 70) + (Math.random() - 0.5) * 3.0))).toFixed(1);
+          const soil = +(Math.min(99, Math.max(20, (+base.soil || 70) + (Math.random() - 0.5) * 3.0))).toFixed(1);
+          const pump = soil < S.smin;
+          const status = soil < S.smin ? 'Kering' : soil > S.smax ? 'Basah' : 'Normal';
+          newDayRows.push({
+            id: 'rap_' + sel.replace(/-/g, '') + '_' + String(i + 1).padStart(2, '0') + '_' + Math.random().toString(36).slice(2, 6),
+            t: slotTs,
+            ambil: slotTs,
+            temp,
+            hum,
+            soil,
+            status,
+            pump,
+            mode: base.mode || (S.demo ? 'Demo' : 'Firebase'),
+            cnn: base.cnn || cnnLast()
+          });
+        }
+      }
+      tblRows = [...otherRows, ...newDayRows].sort((a, b) => a.t - b.t);
+      rwPage = sel;
+      saveTbl();
+      renderRiwayat();
+      renderHistory();
+      $('tbInfo').textContent = 'Tabel tanggal ' + rwLbl(sel) + ' dirapikan menjadi 64 data (07:30 – 18:00) · total ' + tblRows.length + ' data tersimpan permanen.';
+      toast('ok', 'Data dirapikan', 'Tabel ' + rwLbl(sel) + ' kini berisi 64 data (07:30 – 18:00).');
+    }
+    if ($('btnRapikan')) $('btnRapikan').onclick = rapikanDataTanggal;
 
     /* mode otomatis: masukkan data Monitoring ke tabel tiap 10 menit.
        Jadwal memakai jam asli (disimpan di browser) sehingga tidak terambil sebelum 10 menit, dan tidak putus saat layar mati / tab di latar belakang. */
