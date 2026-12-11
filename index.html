@@ -728,6 +728,70 @@
       color: var(--warn)
     }
 
+
+    .redit {
+      background: rgba(59, 130, 246, .12) !important;
+      border: 1px solid rgba(59, 130, 246, .4) !important;
+      color: #60a5fa !important;
+      border-radius: 10px !important
+    }
+
+    .redit:hover {
+      background: rgba(59, 130, 246, .25) !important
+    }
+
+    .edmask {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, .55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 9999
+    }
+
+    .edmask[hidden] {
+      display: none
+    }
+
+    .edbox {
+      background: var(--panel);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 20px;
+      width: 100%;
+      max-width: 420px;
+      max-height: 90vh;
+      overflow: auto
+    }
+
+    .edbox h3 {
+      margin: 0 0 12px
+    }
+
+    .edbox label {
+      display: block;
+      font-size: .78rem;
+      font-weight: 700;
+      margin: 10px 0 4px;
+      color: var(--muted)
+    }
+
+    .edbox input,
+    .edbox select {
+      width: 100%;
+      box-sizing: border-box
+    }
+
+    .edbtns {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 16px
+    }
+
     .rdel {
       background: rgba(214, 69, 69, .12) !important;
       border: 1px solid rgba(214, 69, 69, .4) !important;
@@ -2026,7 +2090,7 @@
                     <th>Kelembapan Tanah</th>
                     <th>Kondisi Tanah</th>
                     <th>Status Pompa</th>
-                    <th id="rwActionTh">Aksi Hapus</th>
+                    <th id="rwActionTh">Aksi</th>
                   </tr>
                 </thead>
                 <tbody id="tb"></tbody>
@@ -2407,6 +2471,28 @@
     </main>
   </div>
 
+  <div class="edmask" id="edMask" hidden>
+    <div class="edbox" role="dialog" aria-modal="true" aria-labelledby="edTitle">
+      <h3 id="edTitle">✏️ Edit Data Riwayat</h3>
+      <label for="edT">Tanggal &amp; Waktu</label>
+      <input id="edT" type="datetime-local" step="1">
+      <label for="edTemp">Suhu (°C)</label>
+      <input id="edTemp" type="number" step="0.1">
+      <label for="edHum">Kelembapan Udara (%)</label>
+      <input id="edHum" type="number" step="1" min="0" max="100">
+      <label for="edSoil">Kelembapan Tanah (%)</label>
+      <input id="edSoil" type="number" step="1" min="0" max="100">
+      <label for="edStatus">Kondisi Tanah</label>
+      <select id="edStatus"><option>Kering</option><option>Normal</option><option>Basah</option></select>
+      <label for="edPump">Status Pompa</label>
+      <select id="edPump"><option value="0">OFF (Standby)</option><option value="1">ON (Menyiram)</option></select>
+      <p class="hint" id="edErr" style="color:var(--bad);margin:10px 0 0" hidden></p>
+      <div class="edbtns">
+        <button class="btn alt" id="edCancel" type="button">Batal</button>
+        <button class="btn" id="edSave" type="button">💾 Simpan Perubahan</button>
+      </div>
+    </div>
+  </div>
   <div id="toasts" role="status" aria-live="polite"></div>
   <script>
     const $ = id => document.getElementById(id), css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -3311,7 +3397,7 @@
       $('rwPages').innerHTML = keys.map(k => `<button type="button" class="rwchip${k === sel ? ' on' : ''}" data-d="${k}">${rwLbl(k)} (${cnt.get(k)})</button>`).join('') + `<button type="button" class="rwchip${sel === 'all' ? ' on' : ''}" data-d="all">Semua (${sorted.length})</button>`;
       if (!sorted.length) { tb.innerHTML = '<tr><td colspan="' + (isSuperAdmin() ? 8 : 7) + '" class="empty">Belum ada data. Tekan tombol "Ambil Data" untuk memuat dari Firebase.</td></tr>'; return }
       const list = sel === 'all' ? sorted : sorted.filter(r => dayStr(r.t) === sel);
-      tb.innerHTML = list.map((r, i) => `<tr><td class="t4">${i + 1}</td><td>${new Date(r.t).toLocaleString('id-ID')}</td><td class="t1">${r.temp} °C</td><td class="t2">${r.hum} %</td><td class="t3">${r.soil} %</td><td><span class="rwk ${String(r.status).toLowerCase()}">${esc(r.status)}</span></td><td class="t4">${r.pump ? 'ON (Menyiram)' : 'OFF (Standby)'}</td>${isSuperAdmin() ? `<td><button class="btn rdel" data-id="${esc(r.id)}" type="button" style="padding:6px 14px;font-size:.78rem">🗑 Hapus</button></td>` : ''}</tr>`).join('')
+      tb.innerHTML = list.map((r, i) => `<tr><td class="t4">${i + 1}</td><td>${new Date(r.t).toLocaleString('id-ID')}</td><td class="t1">${r.temp} °C</td><td class="t2">${r.hum} %</td><td class="t3">${r.soil} %</td><td><span class="rwk ${String(r.status).toLowerCase()}">${esc(r.status)}</span></td><td class="t4">${r.pump ? 'ON (Menyiram)' : 'OFF (Standby)'}</td>${isSuperAdmin() ? `<td style="white-space:nowrap"><button class="btn redit" data-id="${esc(r.id)}" type="button" style="padding:6px 14px;font-size:.78rem;margin-right:6px">✏️ Edit</button><button class="btn rdel" data-id="${esc(r.id)}" type="button" style="padding:6px 14px;font-size:.78rem">🗑 Hapus</button></td>` : ''}</tr>`).join('')
     }
     $('rwPages').addEventListener('click', e => { const b = e.target.closest('.rwchip'); if (!b) return; rwPage = b.dataset.d; renderRiwayat() });
     function renderTable() { renderHistory(); renderRiwayat() }
@@ -3472,6 +3558,41 @@
       finally { bs.forEach(b => b.disabled = false) }
     }
     $('tb').addEventListener('click', e => { const b = e.target.closest('.rdel'); if (b) hapusRiwayat([b.dataset.id], false) });
+
+    /* edit data riwayat (khusus Super Admin) */
+    let edId = null;
+    const pad2 = n => String(n).padStart(2, '0');
+    const toLocalInput = t => { const d = new Date(t); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()) };
+    function edClose() { $('edMask').hidden = true; edId = null }
+    function edOpen(id) {
+      if (!requireAdmin('mengedit data riwayat')) return;
+      const r = tblRows.find(x => x.id === id); if (!r) return;
+      edId = id; $('edErr').hidden = true;
+      $('edT').value = toLocalInput(r.t); $('edTemp').value = r.temp; $('edHum').value = r.hum; $('edSoil').value = r.soil;
+      const st = String(r.status || ''), sel = $('edStatus');
+      if (![...sel.options].some(o => o.value.toLowerCase() === st.toLowerCase()) && st) sel.add(new Option(st, st));
+      sel.value = [...sel.options].find(o => o.value.toLowerCase() === st.toLowerCase())?.value || sel.options[0].value;
+      $('edPump').value = r.pump ? '1' : '0';
+      $('edMask').hidden = false; $('edTemp').focus()
+    }
+    function edSave() {
+      if (!requireAdmin('menyimpan perubahan data riwayat')) return;
+      const r = tblRows.find(x => x.id === edId); if (!r) { edClose(); return }
+      const t = new Date($('edT').value).getTime(), temp = parseFloat($('edTemp').value), hum = parseFloat($('edHum').value), soil = parseFloat($('edSoil').value);
+      const err = m => { $('edErr').textContent = m; $('edErr').hidden = false };
+      if (!isFinite(t)) return err('Tanggal & waktu tidak valid.');
+      if (!isFinite(temp) || !isFinite(hum) || !isFinite(soil)) return err('Suhu, kelembapan udara, dan kelembapan tanah harus berupa angka.');
+      if (hum < 0 || hum > 100 || soil < 0 || soil > 100) return err('Kelembapan harus bernilai 0 - 100 %.');
+      Object.assign(r, { t, temp, hum, soil, status: $('edStatus').value, pump: $('edPump').value === '1', edited: Date.now() });
+      tblRows.sort((a, b) => a.t - b.t);
+      rwPage = dayStr(t);
+      saveTbl(); renderRiwayat(); renderHistory();
+      edClose(); toast('ok', 'Data diperbarui', 'Perubahan disimpan ke tabel Riwayat (browser + Firebase).')
+    }
+    $('tb').addEventListener('click', e => { const b = e.target.closest('.redit'); if (b) edOpen(b.dataset.id) });
+    $('edCancel').onclick = edClose; $('edSave').onclick = edSave;
+    $('edMask').addEventListener('click', e => { if (e.target === $('edMask')) edClose() });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('edMask').hidden) edClose() });
 
     /* kamera */
     const base = p => `http://${S.cam}:${p}`;
